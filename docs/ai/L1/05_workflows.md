@@ -19,7 +19,7 @@
 
 Edit `server/agent.go`:
 
-- **Prompt:** modify the `adaPrompt` constant (passed as `Instructions`, sent as the first `mllm.messages` entry).
+- **Prompt:** modify the `adaPrompt` constant (passed as `Instructions`, sent as the first `mllm.messages` entry). Follow Rime's [Prism prompting guide](https://docs.rime.ai/docs/prism/prompting): keep the speech rules first and describe behaviour instead of quoting phrases, because Prism tends to repeat quoted phrases.
 - **Greeting:** change `defaultGreeting` in `server/agent.go`.
 - **Voice:** set `RIME_VOICE` in `server/.env` (sent as `mllm.params.voice`; default `aurora`).
 - **MLLM:** change `vendors.NewRimePrism(...)` options (it sends `vendor: rime`). The SDK defaults the URL and `turn_detection` (`server_vad`); keep `server_vad`, because direct audio requires it. Routing does not depend on the URL: the SDK routes every `vendor: rime` MLLM to Agora's preview endpoint.

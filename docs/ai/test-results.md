@@ -9,14 +9,22 @@ Verification record, 2026-12-17. Docs were reviewed against the code on the same
 
 | Command | Result |
 | --- | --- |
+| `gofmt -l *.go cmd/fake-server/*.go` (in `server/`) | pass: no files to format |
 | `go vet ./...` (in `server/`) | pass |
-| `go test ./...` (in `server/`) | pass |
+| `go test ./...` (in `server/`) | pass: 19 tests |
 | `pnpm test` (in `client/`) | pass: 5 tests in `metric-labels.test.ts` |
+| `pnpm typecheck` (in `client/`) | pass |
+| `pnpm lint` (Biome, in `client/`) | pass |
 
-Other targets (`make typecheck-web`, `make build-backend`, `make verify-web`, `make verify-local-go`, `make verify-web-proxy`) were not recorded in this pass.
+`make build-backend`, `make verify-web`, `make verify-local-go` and `make verify-web-proxy` were not recorded in this pass.
 
-`go test -run TestDryRunStartBody -v .` prints the start request: `POST` to the preview base URL (`https://us-west-1-preview.ai.agora.io/...`) with `agora-feature: avatar-actions`, a single `mllm` block (`vendor: rime`, `url: wss://prism.api.rime.ai/v1/realtime`, `params.voice: aurora`, `turn_detection.mode: server_vad`, the Ada prompt as the only `messages` entry, the greeting) and `parameters.mllm_direct_audio: true`. No `asr`, `llm` or `tts` block is sent.
+`go test -run TestDryRunStartBody -v .` prints the start request: `POST` to the preview base URL (`https://us-west-1-preview.ai.agora.io/...`) with the `agora-feature` header from `agentkit.PreviewFeatureRimePrism`, a single `mllm` block (`vendor: rime`, `url: wss://prism.api.rime.ai/v1/realtime`, `params.voice: aurora`, `turn_detection.mode: server_vad`, the Ada prompt as the only `messages` entry, the greeting) and `parameters.mllm_direct_audio: true`. No `asr`, `llm` or `tts` block is sent.
 
-## Live session
+## Live tests
 
-Not recorded here: no live Rime Prism session result is part of this record.
+| Check | Result |
+| --- | --- |
+| Start a session with a real Rime API key, wait for the agent to reach `RUNNING`, then stop it | pass |
+| Talk to Ada with a microphone in the browser (`make dev`), 2026-12-17 | pass |
+
+The microphone test ran with the current prompt, which follows Rime's Prism prompting guide.

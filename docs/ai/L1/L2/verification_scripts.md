@@ -70,6 +70,8 @@ This is the closest CI gets to a full integration test. It runs `go build` only 
 - `start` / `stop` — validation cases (empty `channelName`, missing `agentId`).
 - `newRouter` — wires the three routes and rejects malformed inputs.
 
+`server/agent_test.go` covers the `RIME_API_KEY` requirement and `RIME_VOICE` default, the Rime start body and preview routing, `TestDryRunStartBody`, and the preview stop path.
+
 Add tests for any new helper or handler in the same commit; failure to do so will not break CI (`go test` only runs what is there) but will leak regressions.
 
 ## Adding a New Route — Checklist

@@ -45,9 +45,9 @@ ConversationComponent.tsx
                   MESSAGE_ERROR, MESSAGE_SAL_STATUS, AGENT_ERROR
 ```
 
-## Why `getConfig` and `startAgent` Run in Parallel
+## Why `startAgent` and RTM Login Run in Parallel
 
-`startAgent` does not need RTM to be live; it only needs the channel name and UIDs. Running it alongside RTM login shaves ~200ms off perceived start latency. If `startAgent` fails (e.g. backend transient), `LandingPage` logs but continues — the user can still see RTC join and may retry from the UI.
+`getConfig` runs first. `startAgent` does not need RTM to be live; it only needs the channel name and UIDs from `getConfig`, so `LandingPage` runs it alongside RTM login and neither waits for the other. If `startAgent` fails (e.g. backend transient), `LandingPage` logs but continues — the user can still see RTC join and may retry from the UI.
 
 ## RTM Bootstrap Details
 

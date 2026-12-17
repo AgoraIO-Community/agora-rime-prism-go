@@ -59,7 +59,7 @@ agentID, err := session.Start(ctx)
 | `AgentUID`        | UID the agent occupies; the backend returns this as `agent_uid` for the web client. |
 | `RemoteUIDs`      | Restricts the agent to the requester's UID; prevents cross-channel sniping. |
 | `EnableStringUID` | `false` keeps UIDs numeric for both RTC and RTM.                            |
-| `IdleTimeout`     | Seconds of silence before the session ends.                                 |
+| `IdleTimeout`     | Seconds the agent stays after the caller leaves the channel.                |
 | `ExpiresIn`       | Hard ceiling on session length, mirrors the 1-hour token.                   |
 
 `DataChannel`, `EnableRtm`, and `EnableErrorMessage` are **not** session options — they live on the agent via `agentkit.WithAdvancedFeatures` and `agentkit.WithParameters`.
@@ -68,7 +68,7 @@ agentID, err := session.Start(ctx)
 
 ### Change the prompt
 
-Edit the `adaPrompt` string constant at the top of `agent.go`; it is sent as the MLLM system message. Keep it concise and spoken. Prism has no tools, internet access or live data, so the prompt tells Ada to decline lookups (weather, news, prices, scores, today's date) and offer to talk about Agora voice agents. Keep that if you change the persona.
+Edit the `adaPrompt` string constant at the top of `agent.go`; it is sent as the MLLM system message. It follows Rime's [Prism prompting guide](https://docs.rime.ai/docs/prism/prompting): speech rules come first, behaviour is described rather than quoted (Prism tends to repeat quoted phrases), Ada does not re-introduce herself or repeat earlier answers, and she explains what she is only if asked, once. Prism has no tools, internet access or live data, so the prompt tells Ada to decline lookups (weather, news, prices, today's date) and offer to talk about Agora voice agents. Keep that if you change the persona.
 
 ### Change the greeting
 

@@ -137,6 +137,7 @@ make verify-backend
 - Do not assume Zustand or a separate client-side store exists.
 - The Rime credential (`RIME_API_KEY`) is the only third-party key; keep it server-side.
 - Do not give the prompt tools or live lookups it cannot do; Prism has no tools, internet or live data.
+- Do not quote phrases in the prompt for Ada to say; Prism tends to repeat quoted phrases. Follow Rime's [Prism prompting guide](https://docs.rime.ai/docs/prism/prompting): speech rules first, then behaviour described in plain words.
 - Do not run two sessions with one Rime API key; Rime allows one concurrent session per key.
 - Do not change `/api/*` ownership without updating README, architecture docs, root `AGENTS.md`, and the relevant `docs/ai/L1/` files.
 - Do not let Go backend defaults diverge from documented web expectations.

@@ -58,7 +58,7 @@ This repo is a complete working example: a Gin backend plus a Next.js client. Th
   go get github.com/AgoraIO/agora-agents-go/v2@v2.21.0
   ```
 
-  Until v2.21.0 is published, this repo's `server/go.mod` ends with a `replace` directive that points at a local SDK checkout. To switch to the release, delete the `replace` directive and run `go mod tidy`.
+  Until v2.21.0 is published, this repo's `server/go.mod` ends with a `replace` directive that points at a local SDK checkout (`../../../../SDK_workspace/previews/rime-prism/agora-agents-go`, relative to `server/`), and the backend builds only where that checkout exists. Point the `replace` at your own checkout, or, once v2.21.0 is published, delete the `replace` directive and run `go mod tidy`.
 
 - An Agora project with an App ID, an App Certificate and Conversational AI enabled ([Agora Console](https://console.agora.io/)).
 - A Rime API key. One key allows one concurrent session.
@@ -101,8 +101,8 @@ The client needs `AGENT_BACKEND_URL` so Next can rewrite `/api/*` to Go; `make d
 Flow:
 
 1. The browser calls `GET /api/get_config`. Go returns `app_id`, a token, the user `uid`, a channel name and an `agent_uid`.
-2. The browser joins RTC, logs in to RTM with the same token and user UID, subscribes to the channel, and publishes the microphone.
-3. The browser calls `POST /api/startAgent`. Go builds the Rime Prism agent with direct audio and starts a session on the preview endpoint.
+2. The browser calls `POST /api/startAgent` and, at the same time, logs in to RTM with the same token and user UID and subscribes to the channel. Go builds the Rime Prism agent with direct audio and starts a session on the preview endpoint.
+3. The conversation view joins RTC with the same token and publishes the microphone.
 4. The agent joins the channel. Transcripts, agent state, metrics and errors reach the browser over RTM.
 5. On hangup the browser calls `POST /api/stopAgent` with the `agentId`.
 
@@ -206,7 +206,17 @@ Print the whole request, including the preview URL and header, without calling A
 
 Prism's server VAD ends the caller's turn at short pauses, so a long mid-sentence pause can make it answer early. Short backchannels such as "mm-hm" don't cut its reply; a clear interruption such as "wait, stop" does. The prompt asks Ada to keep replies short when the caller sounds unfinished.
 
-Prism has no tools, internet access or live data. The prompt says so and tells Ada to decline lookups (weather, news, prices, scores, today's date) and offer to talk about Agora voice agents instead. The pre-call card suggests voice-agent questions: "How does an Agora voice agent work?", "What's the difference between speech-to-speech and a cascading pipeline?", "Which vendors can I use?".
+Prism has no tools, internet access or live data. The prompt says so and tells Ada to decline lookups (weather, news, prices, today's date) and offer to talk about Agora voice agents instead. The pre-call card suggests voice-agent questions: "How does an Agora voice agent work?", "What's the difference between speech-to-speech and a cascading pipeline?", "Which vendors can I use?".
+
+### Prompting Prism
+
+The prompt follows Rime's [Prism prompting guide](https://docs.rime.ai/docs/prism/prompting):
+
+- **Speech rules come first.** Everything Ada says is heard, not read, so the prompt opens with how to speak: plain conversational sentences, no markdown, lists or symbols, and short replies.
+- **Describe behaviour instead of quoting phrases.** Prism tends to repeat phrases that appear in quotes in its instructions, so the prompt says what Ada should do rather than giving her lines to say.
+- **Keep the conversation moving.** Ada does not re-introduce herself or repeat earlier answers, and answers briefly when the caller only reacts. She explains what she is (Rime's Prism speech-to-speech model running on Agora) only if asked, and only once. She has no tools or live data, and the prompt says so.
+
+The prompt is where you change the persona: edit `adaPrompt` and `defaultGreeting` in [`server/agent.go`](../../server/agent.go). Keep the speech rules at the top, and describe any new behaviour rather than quoting lines for Ada to say.
 
 ### Transcripts and metrics
 
@@ -236,9 +246,9 @@ if errors.As(err, &apiErr) && apiErr.StatusCode == http.StatusNotFound {
 
 ### Client side
 
-1. Fetch `/api/get_config`, then create the RTC client (`mode: "rtc"`) and join with the token, channel and `uid`.
-2. Create `new AgoraRTM.RTM(appId, uid)`, `login({ token })`, and `subscribe(channel)` before starting the agent.
-3. Publish the microphone track, then call `/api/startAgent`. Mute by sending silence first, then releasing the mic (see Gotchas).
+1. Fetch `/api/get_config`.
+2. Call `/api/startAgent` and, in parallel, create `new AgoraRTM.RTM(appId, uid)`, `login({ token })`, wait for the connection and `subscribe(channel)`.
+3. Create the RTC client (`mode: "rtc"`), join with the token, channel and `uid`, and publish the microphone track. Mute by sending silence first, then releasing the mic (see Gotchas).
 4. Initialize `AgoraVoiceAI` with the RTC and RTM clients and subscribe to the channel.
 5. Renew both tokens on `token-privilege-will-expire` with separate RTC and RTM token requests.
 6. On hangup, unsubscribe from `AgoraVoiceAI`, leave the channel, and call `/api/stopAgent` with the `agentId`.
@@ -260,7 +270,7 @@ Validation errors return 400 with `{ "detail": "..." }` (empty `channelName`, `r
 | Change | Where |
 | ------ | ----- |
 | Voice | `RIME_VOICE` in `server/.env`. |
-| Persona and greeting | `adaPrompt` and `defaultGreeting` in `server/agent.go`. Keep the "no tools or live data" guidance. |
+| Persona and greeting | `adaPrompt` and `defaultGreeting` in `server/agent.go`. Follow [Prompting Prism](#prompting-prism) and keep the "no tools or live data" guidance. |
 | Pre-call openers | `OPENERS` in `client/src/components/QuickstartPreCallCard.tsx`. |
 | Direct audio | `agentkit.WithMllmDirectAudio(true)` in `server/agent.go`. Remove it if you add SAL, SIP or non-mono audio. |
 | RTM, metrics, idle timeout, expiry | `WithParameters`, `WithAdvancedFeatures` and `CreateSessionOptions` in `server/agent.go`. |
@@ -293,7 +303,7 @@ These need no live credentials. For a live check, put real values in `server/.en
 - Prism has no tools or live data. A refusal to give the weather or the news is expected.
 - Keep `AGORA_APP_CERTIFICATE` and `RIME_API_KEY` on the server. Never put them in `client/` or `NEXT_PUBLIC_*` variables.
 - Tokens: the user UID must be non-zero for RTM. Tokens last one hour in this repo; renew RTC and RTM before expiry.
-- `idle_timeout` is 30 seconds here (`IdleTimeout` in `CreateSessionOptions`). It is how long the session may sit idle before the service ends it, so an abandoned call ends on its own. Raise it if quiet pauses should not end the call.
+- `idle_timeout` is 30 seconds here (`IdleTimeout` in `CreateSessionOptions`): the agent leaves 30 seconds after the caller leaves the channel, so an abandoned call ends on its own. Raise it if callers reconnect slowly.
 - There is no STT, LLM or TTS configuration. Do not add one next to the MLLM.
 - Do not add `client/app/api/**/route.ts`. Route handlers shadow the rewrites and `make verify` fails.
 - `AGENT_BACKEND_URL` must be set for the client, or every `/api/*` call returns 404.

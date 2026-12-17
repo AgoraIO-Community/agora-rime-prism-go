@@ -58,7 +58,7 @@ The quickstart deliberately uses `GenerateConvoAIToken` for both RTC and RTM to 
 
 ## `make verify-local-go` Builds a Binary
 
-`verify-local-go.ts` produces `server/bin/fake-server-smoke` and execs it. The binary is gitignored but is not cleaned by `make clean` (which removes `server/bin` entirely — see `clean-backend`). If you run the script from a clean checkout, expect ~10 seconds the first time while the binary builds.
+`verify-local-go.ts` produces `server/bin/fake-server-smoke` and execs it. The binary is gitignored; `make clean` removes it with the rest of `server/bin` (`clean-backend`). If you run the script from a clean checkout, expect ~10 seconds the first time while the binary builds.
 
 ## `server/.env` Is CWD-Sensitive
 
@@ -98,7 +98,11 @@ The RTM `ttfb` metric (module `mllm`) is measured inside the agent and can read 
 
 ## No Tools or Live Data
 
-Prism declines weather, news, prices, scores and the date. That is expected; the prompt offers to talk about Agora voice agents. Don't add pre-call openers that need live data.
+Prism declines weather, news, prices and the date. That is expected; the prompt offers to talk about Agora voice agents. Don't add pre-call openers that need live data.
+
+## Prism Repeats Quoted Phrases
+
+Prism tends to repeat phrases that appear in quotes in its instructions. `adaPrompt` follows Rime's [Prism prompting guide](https://docs.rime.ai/docs/prism/prompting): speech rules first, behaviour described rather than quoted, no re-introductions or repeated answers. Keep it that way when you edit the persona.
 
 ## Local SDK `replace`
 

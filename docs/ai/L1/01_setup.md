@@ -9,7 +9,7 @@
 - **pnpm** 10.23.0 (enforced by the workspaces config; the root `package.json` is a pnpm workspace).
 - Agora project with App ID + App Certificate and Conversational AI enabled.
 - A Rime API key. Rime Prism is a preview model; the SDK routes it to Agora's preview endpoint automatically. One key allows one concurrent session.
-- `github.com/AgoraIO/agora-agents-go/v2` v2.21.0+ (first release with `RimePrism`). Until it is published, `server/go.mod` ends with a `replace` to a local SDK checkout; delete the `replace` directive and run `go mod tidy` to use the release.
+- `github.com/AgoraIO/agora-agents-go/v2` v2.21.0+ (first release with `RimePrism`). Until it is published, `server/go.mod` ends with a `replace` to a local SDK checkout (`../../../../SDK_workspace/previews/rime-prism/agora-agents-go`, relative to `server/`), so `make setup` and the backend build fail on a clone without that checkout. Point the `replace` at your own checkout, or, after the release, delete the `replace` directive and run `go mod tidy`.
 
 ## Install
 
@@ -98,7 +98,8 @@ The root `package.json` exposes the same workflows under `pnpm run setup`, `pnpm
 
 ## Common Setup Failures
 
-- `make doctor-local` reports **"Go version not supported"** → install Go 1.23+.
+- `make doctor-local` reports **"go 1.23 or newer is required"** → install Go 1.23+.
+- `go mod tidy` or `go build` cannot find `github.com/AgoraIO/agora-agents-go/v2` → the local SDK checkout named in the `replace` at the end of `server/go.mod` is missing. Point it at your checkout, or switch to the published v2.21.0 once it is released.
 - Doctor fails on missing or placeholder credentials in `server/.env` → run `agora quickstart env write .` for Agora values and add `RIME_API_KEY` by hand.
 - `make verify-web-api` fails on a new route → extend `client/scripts/verify-api-contracts.ts` to cover it.
 - `make dev` exits with port-in-use → either Gin or Next is already running; check ports 8000 and 3000.
