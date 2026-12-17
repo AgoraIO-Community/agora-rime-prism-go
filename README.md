@@ -1,6 +1,6 @@
 # agora-rime-prism-go
 
-A voice agent on Rime Prism, a speech-to-speech model from Rime, built with the [Agora Go Agent SDK](https://github.com/AgoraIO/agora-agents-go). A Next.js voice client talks to a Go Gin backend that issues Agora tokens and starts the agent with `vendors.NewRimePrism`. Prism hears the caller's audio and speaks its reply directly, so the agent has a single `mllm` stage and no separate speech recognition, LLM or text-to-speech. The agent is Emma, a friendly conversational companion. The client shows live transcripts, agent state and the agent's `TTFB` metric over RTM.
+A voice agent on Rime Prism, a speech-to-speech model from Rime, built with the [Agora Go Agent SDK](https://github.com/AgoraIO/agora-agents-go). A Next.js voice client talks to a Go Gin backend that issues Agora tokens and starts the agent with `vendors.NewRimePrism`. Prism hears the caller's audio and speaks its reply directly, so the agent has a single `mllm` stage and no separate speech recognition, LLM or text-to-speech. The agent is Ada, an agentic developer advocate from Agora. The client shows live transcripts, agent state and the agent's `TTFB` metric over RTM.
 
 Rime Prism is a preview model. The SDK routes every session whose `mllm.vendor` is `rime` to Agora's preview endpoint for you, so no extra code or headers are needed.
 
@@ -86,8 +86,8 @@ The `properties.mllm` block of the start request looks like this:
   "api_key": "<RIME_API_KEY>",
   "params": { "voice": "aurora" },
   "turn_detection": { "mode": "server_vad" },
-  "messages": [{ "role": "system", "content": "<Emma prompt>" }],
-  "greeting_message": "Hi, I'm Emma. What's on your mind today?"
+  "messages": [{ "role": "system", "content": "<Ada prompt>" }],
+  "greeting_message": "Hi there! I'm Ada from Agora. What would you like to know about building voice agents?"
 }
 ```
 
@@ -109,11 +109,11 @@ The SDK detects `mllm.vendor` `rime` in the start request and sends the session 
 
 Prism uses server VAD and ends your turn at short pauses, so a long pause mid-sentence can make it answer early. Short backchannels such as "mm-hm" don't cut its reply; a clear interruption such as "wait, stop" does.
 
-Prism has no tools, internet access or live data, so Emma declines lookups such as the weather, news, prices, scores or today's date, and steers back to conversation. The prompt in [`server/agent.go`](./server/agent.go) says so. Try conversational openers instead; the pre-call card lists them under **Try saying**:
+Prism has no tools, internet access or live data, so Ada declines lookups such as the weather, news, prices, scores or today's date, and offers to talk about Agora voice agents. The prompt in [`server/agent.go`](./server/agent.go) says so. Try voice-agent questions instead; the pre-call card lists them under **Try saying**:
 
-- "Help me plan a relaxing weekend."
-- "I'm nervous about an interview. Can we practise?"
-- "What's a good book to read on a long flight?"
+- "How does an Agora voice agent work?"
+- "What's the difference between speech-to-speech and a cascading pipeline?"
+- "Which vendors can I use?"
 
 ## Muting
 

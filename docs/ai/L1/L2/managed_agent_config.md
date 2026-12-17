@@ -25,7 +25,7 @@ agent := agentkit.NewAgent(
 ).WithMllm(vendors.NewRimePrism(vendors.RimePrismOptions{
     APIKey:          s.rimeAPIKey, // RIME_API_KEY
     Voice:           s.rimeVoice,  // RIME_VOICE, default vendors.RimePrismDefaultVoice ("aurora")
-    Instructions:    emmaPrompt,
+    Instructions:    adaPrompt,
     GreetingMessage: s.greeting,
 }))
 ```
@@ -68,7 +68,7 @@ agentID, err := session.Start(ctx)
 
 ### Change the prompt
 
-Edit the `emmaPrompt` string constant at the top of `agent.go`; it is sent as the MLLM system message. Keep it concise and spoken. Prism has no tools, internet access or live data, so the prompt tells Emma to decline lookups (weather, news, prices, scores, today's date) and steer back to conversation. Keep that if you change the persona.
+Edit the `adaPrompt` string constant at the top of `agent.go`; it is sent as the MLLM system message. Keep it concise and spoken. Prism has no tools, internet access or live data, so the prompt tells Ada to decline lookups (weather, news, prices, scores, today's date) and offer to talk about Agora voice agents. Keep that if you change the persona.
 
 ### Change the greeting
 

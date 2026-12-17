@@ -15,7 +15,7 @@ Verification record, 2026-12-17. Docs were reviewed against the code on the same
 
 Other targets (`make typecheck-web`, `make build-backend`, `make verify-web`, `make verify-local-go`, `make verify-web-proxy`) were not recorded in this pass.
 
-`go test -run TestDryRunStartBody -v .` prints the start request: `POST` to the preview base URL (`https://us-west-1-preview.ai.agora.io/...`) with `agora-feature: avatar-actions`, a single `mllm` block (`vendor: rime`, `url: wss://prism.api.rime.ai/v1/realtime`, `params.voice: aurora`, `turn_detection.mode: server_vad`, the Emma prompt as the only `messages` entry, the greeting) and `parameters.mllm_direct_audio: true`. No `asr`, `llm` or `tts` block is sent.
+`go test -run TestDryRunStartBody -v .` prints the start request: `POST` to the preview base URL (`https://us-west-1-preview.ai.agora.io/...`) with `agora-feature: avatar-actions`, a single `mllm` block (`vendor: rime`, `url: wss://prism.api.rime.ai/v1/realtime`, `params.voice: aurora`, `turn_detection.mode: server_vad`, the Ada prompt as the only `messages` entry, the greeting) and `parameters.mllm_direct_audio: true`. No `asr`, `llm` or `tts` block is sent.
 
 ## Live session
 

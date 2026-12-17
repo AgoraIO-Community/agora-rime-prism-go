@@ -79,7 +79,7 @@ agent := agentkit.NewAgent(
     WithMllm(vendors.NewRimePrism(vendors.RimePrismOptions{
         APIKey:          rimeAPIKey, // RIME_API_KEY
         Voice:           rimeVoice,  // RIME_VOICE, default vendors.RimePrismDefaultVoice ("aurora")
-        Instructions:    emmaPrompt, // sent as the first mllm.messages entry (role system)
+        Instructions:    adaPrompt, // sent as the first mllm.messages entry (role system)
         GreetingMessage: greeting,
     }))
 
@@ -104,8 +104,8 @@ Resolved `properties.mllm` and `properties.parameters` (print the full body with
     "api_key": "...",
     "params": { "voice": "aurora" },
     "turn_detection": { "mode": "server_vad" },
-    "messages": [{ "role": "system", "content": "You are Emma, ..." }],
-    "greeting_message": "Hi, I'm Emma. What's on your mind today?"
+    "messages": [{ "role": "system", "content": "You are Ada, ..." }],
+    "greeting_message": "Hi there! I'm Ada from Agora. What would you like to know about building voice agents?"
   },
   "parameters": {
     "data_channel": "rtm",

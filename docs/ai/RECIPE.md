@@ -46,7 +46,7 @@ stable_contracts:
 
 Add a voice agent powered by Rime Prism to a Go application. Prism is a speech-to-speech model from Rime: it hears the caller and speaks the reply, with no separate STT, LLM or TTS stage, so Agora's Conversational AI Engine runs it as a single `mllm` stage. A Go backend issues Agora tokens and starts the agent in an Agora channel through the Agora Go Agent SDK. A browser client joins the same channel over RTC, publishes the microphone, and receives transcripts, agent state and metrics over RTM.
 
-This repo is a complete working example: a Gin backend plus a Next.js client. The agent is Emma, a friendly conversational companion. Rime Prism is a preview model; the SDK routes it to Agora's preview endpoint for you.
+This repo is a complete working example: a Gin backend plus a Next.js client. The agent is Ada, an agentic developer advocate from Agora. Rime Prism is a preview model; the SDK routes it to Agora's preview endpoint for you.
 
 ## Stack and prerequisites
 
@@ -90,7 +90,7 @@ The client needs `AGENT_BACKEND_URL` so Next can rewrite `/api/*` to Go; `make d
 ## Architecture
 
 - [`server/main.go`](../../server/main.go): Gin routes `GET /get_config`, `POST /startAgent`, `POST /stopAgent`, CORS, `.env` loading, and the `500` responses when configuration is missing.
-- [`server/agent.go`](../../server/agent.go): token generation, validation, the Emma prompt, the Rime Prism agent, session start and stop, and the preview stop fallback.
+- [`server/agent.go`](../../server/agent.go): token generation, validation, the Ada prompt, the Rime Prism agent, session start and stop, and the preview stop fallback.
 - [`client/next.config.ts`](../../client/next.config.ts): rewrites `/api/*` to `AGENT_BACKEND_URL`.
 - [`client/src/services/api.ts`](../../client/src/services/api.ts): browser calls to `/api/*`.
 - [`client/src/components/LandingPage.tsx`](../../client/src/components/LandingPage.tsx): bootstrap, RTM login and token renewal.
@@ -156,7 +156,7 @@ agent := agentkit.NewAgent(
 ).WithMllm(vendors.NewRimePrism(vendors.RimePrismOptions{
 	APIKey:          s.rimeAPIKey,
 	Voice:           s.rimeVoice, // default "aurora"
-	Instructions:    emmaPrompt,
+	Instructions:    adaPrompt,
 	GreetingMessage: s.greeting,
 }))
 
@@ -182,8 +182,8 @@ The resolved `properties.mllm` block:
   "api_key": "<RIME_API_KEY>",
   "params": { "voice": "aurora" },
   "turn_detection": { "mode": "server_vad" },
-  "messages": [{ "role": "system", "content": "<emmaPrompt>" }],
-  "greeting_message": "Hi, I'm Emma. What's on your mind today?"
+  "messages": [{ "role": "system", "content": "<adaPrompt>" }],
+  "greeting_message": "Hi there! I'm Ada from Agora. What would you like to know about building voice agents?"
 }
 ```
 
@@ -204,9 +204,9 @@ Print the whole request, including the preview URL and header, without calling A
 
 ### Turn-taking and the prompt
 
-Prism's server VAD ends the caller's turn at short pauses, so a long mid-sentence pause can make it answer early. Short backchannels such as "mm-hm" don't cut its reply; a clear interruption such as "wait, stop" does. The prompt asks Emma to keep replies short when the caller sounds unfinished.
+Prism's server VAD ends the caller's turn at short pauses, so a long mid-sentence pause can make it answer early. Short backchannels such as "mm-hm" don't cut its reply; a clear interruption such as "wait, stop" does. The prompt asks Ada to keep replies short when the caller sounds unfinished.
 
-Prism has no tools, internet access or live data. The prompt says so and tells Emma to decline lookups (weather, news, prices, scores, today's date) and offer conversation instead. The pre-call card suggests conversational openers: "Help me plan a relaxing weekend.", "I'm nervous about an interview. Can we practise?", "What's a good book to read on a long flight?".
+Prism has no tools, internet access or live data. The prompt says so and tells Ada to decline lookups (weather, news, prices, scores, today's date) and offer to talk about Agora voice agents instead. The pre-call card suggests voice-agent questions: "How does an Agora voice agent work?", "What's the difference between speech-to-speech and a cascading pipeline?", "Which vendors can I use?".
 
 ### Transcripts and metrics
 
@@ -260,7 +260,7 @@ Validation errors return 400 with `{ "detail": "..." }` (empty `channelName`, `r
 | Change | Where |
 | ------ | ----- |
 | Voice | `RIME_VOICE` in `server/.env`. |
-| Persona and greeting | `emmaPrompt` and `defaultGreeting` in `server/agent.go`. Keep the "no tools or live data" guidance. |
+| Persona and greeting | `adaPrompt` and `defaultGreeting` in `server/agent.go`. Keep the "no tools or live data" guidance. |
 | Pre-call openers | `OPENERS` in `client/src/components/QuickstartPreCallCard.tsx`. |
 | Direct audio | `agentkit.WithMllmDirectAudio(true)` in `server/agent.go`. Remove it if you add SAL, SIP or non-mono audio. |
 | RTM, metrics, idle timeout, expiry | `WithParameters`, `WithAdvancedFeatures` and `CreateSessionOptions` in `server/agent.go`. |
@@ -281,7 +281,7 @@ make verify-web        # doctor, client tests, API contract checks, Next build
 cd server && go test -run TestDryRunStartBody -v .   # print the resolved start request
 ```
 
-These need no live credentials. For a live check, put real values in `server/.env`, run `make dev`, open the client, allow the microphone and speak. Emma greets you in the chosen voice, the transcript shows your turns and her replies, the pipeline badge shows `TTFB`, and ending the call stops the agent.
+These need no live credentials. For a live check, put real values in `server/.env`, run `make dev`, open the client, allow the microphone and speak. Ada greets you in the chosen voice, the transcript shows your turns and her replies, the pipeline badge shows `TTFB`, and ending the call stops the agent.
 
 ## Gotchas
 

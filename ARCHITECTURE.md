@@ -41,7 +41,7 @@ Agora Cloud Services
 ## Shared Flow
 
 1. `GET /api/get_config` returns app ID, token, channel, user UID, and agent UID.
-2. `POST /api/startAgent` creates a Rime Prism agent session (single `mllm` block, no STT/LLM/TTS stages) scoped to the requesting user. `vendors.NewRimePrism` sends `vendor: rime`, the Prism URL, `params.voice`, the Emma prompt as the first `messages` entry, the greeting and `turn_detection: {mode: server_vad}` (SDK default). `agentkit.WithMllmDirectAudio(true)` adds `parameters.mllm_direct_audio: true`, so caller audio goes straight to Prism. The SDK routes every `vendor: rime` MLLM to Agora's preview endpoint with the `agora-feature` header (`agentkit.PreviewFeatureRimePrism`).
+2. `POST /api/startAgent` creates a Rime Prism agent session (single `mllm` block, no STT/LLM/TTS stages) scoped to the requesting user. `vendors.NewRimePrism` sends `vendor: rime`, the Prism URL, `params.voice`, the Ada prompt as the first `messages` entry, the greeting and `turn_detection: {mode: server_vad}` (SDK default). `agentkit.WithMllmDirectAudio(true)` adds `parameters.mllm_direct_audio: true`, so caller audio goes straight to Prism. The SDK routes every `vendor: rime` MLLM to Agora's preview endpoint with the `agora-feature` header (`agentkit.PreviewFeatureRimePrism`).
 3. The agent joins RTC, publishes audio, and emits transcript, state, metric (`ttfb`, module `mllm`) and error events over RTM.
 4. `POST /api/stopAgent` stops the in-memory session or falls back to stateless stop by agent ID through `PreviewRequestOptions(agentkit.PreviewFeatureRimePrism)` (`AgoraClient.StopAgent` is production-only).
 

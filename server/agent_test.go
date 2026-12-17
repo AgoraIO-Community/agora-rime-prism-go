@@ -181,7 +181,7 @@ func TestStartSendsRimePrismMllmToPreviewEndpoint(t *testing.T) {
 		t.Fatalf("expected one system message, got %v", mllm["messages"])
 	}
 	msg, _ := msgs[0].(map[string]interface{})
-	if msg["role"] != "system" || msg["content"] != emmaPrompt {
+	if msg["role"] != "system" || msg["content"] != adaPrompt {
 		t.Fatalf("unexpected system message: %v", msg)
 	}
 	adv, _ := props["advanced_features"].(map[string]interface{})

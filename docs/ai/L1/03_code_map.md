@@ -59,7 +59,7 @@ server/                   # Go (Gin) backend
   go.mod                  # module agora-rime-prism-go/server, go 1.23.0 (+ local SDK replace until v2.21.0)
   go.sum
   main.go                 # newRouter(), CORS, env loading, route registration
-  agent.go                # agentService, Emma prompt, Rime env, generateConfig, start, stop, previewStopper
+  agent.go                # agentService, Ada prompt, Rime env, generateConfig, start, stop, previewStopper
   agent_test.go           # start body (rime mllm, direct audio), preview routing, dry run, preview stop
   main_test.go            # Go unit tests covering routes + agentService
   cmd/fake-server/
@@ -79,7 +79,7 @@ server/                   # Go (Gin) backend
 | `client/src/components/ConversationComponent.tsx`   | RTC join, `AgoraVoiceAI` init, transcript/state/metrics, mic UI.         |
 | `client/src/lib/conversation.ts`                    | `normalizeTranscript` (uid `"0"` remap), visualizer state mapping.       |
 | `client/src/lib/metric-labels.ts`                   | `describeMetric`: `ttfb` → `TTFB` label with a "not end-to-end latency" tooltip; tested by `metric-labels.test.ts`. |
-| `client/src/components/QuickstartPreCallCard.tsx`   | Pre-call card with the **Try saying** conversational openers.            |
+| `client/src/components/QuickstartPreCallCard.tsx`   | Pre-call card with the **Try saying** voice-agent questions.            |
 | `client/src/components/QuickstartPipelineMetrics.tsx` | Single **Rime Prism** pipeline badge showing the latest `mllm` metric. |
 | `client/scripts/verify-api-contracts.ts`            | Asserts no `app/api` route handlers + browser-side fetch shapes.         |
 | `client/scripts/verify-local-proxy.ts`              | Smoke test: fake server + Next rewrites round-trip.                      |

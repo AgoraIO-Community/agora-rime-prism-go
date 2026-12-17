@@ -4,12 +4,12 @@ import { Loader2 } from 'lucide-react'
 
 import { Button } from '@/components/ui/button'
 
-// Rime Prism has no tools or live data, so suggest conversational openers
-// rather than lookups such as the weather or the news.
+// Rime's model has no tools or live data, so suggest questions about Agora voice
+// agents rather than lookups such as the weather or the news.
 const OPENERS = [
-  'Help me plan a relaxing weekend.',
-  "I'm nervous about an interview. Can we practise?",
-  "What's a good book to read on a long flight?",
+  'How does an Agora voice agent work?',
+  "What's the difference between speech-to-speech and a cascading pipeline?",
+  'Which vendors can I use?',
 ] as const
 
 type QuickstartPreCallCardProps = {

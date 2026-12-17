@@ -72,7 +72,7 @@ If `AGENT_BACKEND_URL` is unset/empty, **no rewrites register** — the client c
 
 | Stage | Vendor           | Config highlights |
 | ----- | ---------------- | ----------------- |
-| MLLM  | `RimePrism` (sends `vendor: rime`) | SDK defaults: `url: wss://prism.api.rime.ai/v1/realtime`, `turn_detection: {mode: server_vad}`; set by the demo: `APIKey: $RIME_API_KEY`, `Voice: $RIME_VOICE` (default `aurora`, sent as `params.voice`), `Instructions` (Emma prompt, sent as the first `messages` entry with role `system`), `GreetingMessage` |
+| MLLM  | `RimePrism` (sends `vendor: rime`) | SDK defaults: `url: wss://prism.api.rime.ai/v1/realtime`, `turn_detection: {mode: server_vad}`; set by the demo: `APIKey: $RIME_API_KEY`, `Voice: $RIME_VOICE` (default `aurora`, sent as `params.voice`), `Instructions` (Ada prompt, sent as the first `messages` entry with role `system`), `GreetingMessage` |
 
 No STT, LLM, or TTS config is set; the MLLM handles speech-to-speech. The SDK routes every `vendor: rime` MLLM to Agora's preview endpoint with the `agora-feature` header (`agentkit.PreviewFeatureRimePrism`). Rime TTS (`tts.vendor: rime`) is unrelated and stays on production.
 

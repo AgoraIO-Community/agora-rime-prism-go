@@ -98,7 +98,7 @@ The RTM `ttfb` metric (module `mllm`) is measured inside the agent and can read 
 
 ## No Tools or Live Data
 
-Prism declines weather, news, prices, scores and the date. That is expected; the prompt steers to conversation. Don't add pre-call openers that need live data.
+Prism declines weather, news, prices, scores and the date. That is expected; the prompt offers to talk about Agora voice agents. Don't add pre-call openers that need live data.
 
 ## Local SDK `replace`
 

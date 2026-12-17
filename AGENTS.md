@@ -25,7 +25,7 @@ The sections below (Start Here, Patterns, Anti-Patterns, etc.) remain the canoni
 - Backend: Go + Gin in `server`
 - Web API facade: Next rewrites in `client/next.config.ts`
 - Auth: Token007 generated from `AGORA_APP_ID` and `AGORA_APP_CERTIFICATE`
-- Default agent config: Rime Prism speech-to-speech MLLM via `vendors.NewRimePrism` (sends `vendor: rime`, the Prism URL `wss://prism.api.rime.ai/v1/realtime`, `params.voice` and `turn_detection: {mode: server_vad}`; no STT/LLM/TTS stages). The Emma system prompt goes in through `Instructions` and is sent as the first `mllm.messages` entry
+- Default agent config: Rime Prism speech-to-speech MLLM via `vendors.NewRimePrism` (sends `vendor: rime`, the Prism URL `wss://prism.api.rime.ai/v1/realtime`, `params.voice` and `turn_detection: {mode: server_vad}`; no STT/LLM/TTS stages). The Ada system prompt goes in through `Instructions` and is sent as the first `mllm.messages` entry
 - `agentkit.WithMllmDirectAudio(true)` sets `parameters.mllm_direct_audio: true`: caller audio goes straight to Prism. It needs `server_vad`, mono audio, SAL off and no SIP, and is fixed once the agent starts
 - The SDK routes every `vendor: rime` MLLM to Agora's preview endpoint with the `agora-feature` header (`agentkit.PreviewFeatureRimePrism`); Rime TTS (`tts.vendor: rime`) stays on production
 - Requires `RIME_API_KEY` in `server/.env`; optional `RIME_VOICE` (default `aurora`, `vendors.RimePrismDefaultVoice`)
@@ -62,7 +62,7 @@ The sections below (Start Here, Patterns, Anti-Patterns, etc.) remain the canoni
 - `client/src/components/ConversationComponent.tsx`: core real-time UI, RTC join, `AgoraVoiceAI`, mic UI.
 - `client/src/services/api.ts`: browser API client.
 - `server/main.go`: Gin entrypoints.
-- `server/agent.go`: Agora agent lifecycle wrapper, Emma prompt, Rime Prism config, preview stop fallback.
+- `server/agent.go`: Agora agent lifecycle wrapper, Ada prompt, Rime Prism config, preview stop fallback.
 - `server/agent_test.go`: start-body and preview-routing tests, including `TestDryRunStartBody`.
 - `client/src/lib/metric-labels.ts`: `TTFB` label and tooltip for RTM metrics (unit-tested in `metric-labels.test.ts`).
 - `client/src/components/QuickstartPreCallCard.tsx`: pre-call card with the **Try saying** openers.
