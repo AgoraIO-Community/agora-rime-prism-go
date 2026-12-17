@@ -214,7 +214,7 @@ The prompt follows Rime's [Prism prompting guide](https://docs.rime.ai/docs/pris
 
 - **Speech rules come first.** Everything Ada says is heard, not read, so the prompt opens with how to speak: plain conversational sentences, no markdown, lists or symbols, and short replies.
 - **Describe behaviour instead of quoting phrases.** Prism tends to repeat phrases that appear in quotes in its instructions, so the prompt says what Ada should do rather than giving her lines to say.
-- **Keep the conversation moving.** Ada does not re-introduce herself or repeat earlier answers, and answers briefly when the caller only reacts. She explains what she is (Rime's Prism speech-to-speech model running on Agora) only if asked, and only once. She has no tools or live data, and the prompt says so.
+- **Keep the conversation moving.** Ada does not re-introduce herself or repeat earlier answers, and answers briefly when the caller only reacts. Whenever the caller asks who she is, how she works or how the demo is built, she explains the setup (Rime's Prism speech-to-speech model with direct audio, the Agora Agents SDK server, the Agora channel and RTM transcripts), without volunteering it otherwise. She has no tools or live data, and the prompt says so.
 
 The prompt is where you change the persona: edit `adaPrompt` and `defaultGreeting` in [`server/agent.go`](../../server/agent.go). Keep the speech rules at the top, and describe any new behaviour rather than quoting lines for Ada to say.
 
