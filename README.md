@@ -16,7 +16,7 @@ Rime Prism is a preview model. The SDK routes every session whose `mllm.vendor` 
 - The [Agora CLI](https://www.npmjs.com/package/agoraio-cli), for the recommended path.
 - An Agora project with an App ID, an App Certificate and Conversational AI enabled ([Agora Console](https://console.agora.io/)).
 - A Rime API key.
-- `github.com/AgoraIO/agora-agents-go/v2` v2.21.0 or later. Earlier versions have no `RimePrism` and do not route Rime Prism to the preview endpoint. Until v2.21.0 is published, `server/go.mod` links a local SDK checkout, so the backend builds only where that checkout exists. See [SDK version](#sdk-version).
+- `github.com/AgoraIO/agora-agents-go/v2` v2.21.0 or later. Earlier versions have no `RimePrism` and do not route Rime Prism to the preview endpoint. See [SDK version](#sdk-version).
 
 ## Run with the Agora CLI
 
@@ -145,11 +145,11 @@ cd server && go test -run TestDryRunStartBody -v .   # print the resolved start 
 
 ## SDK version
 
-`server/go.mod` requires `github.com/AgoraIO/agora-agents-go/v2` v2.21.0, the first release with `RimePrism`. Until v2.21.0 is published, a `replace` directive at the end of `go.mod` points at a local SDK checkout (`../../../../SDK_workspace/previews/rime-prism/agora-agents-go`, relative to `server/`). A clone without that checkout cannot build the backend, so `make setup` and `make dev` fail at the Go step: point the `replace` at your own checkout of the SDK, or, once v2.21.0 is published, delete the `replace` directive and run `go mod tidy`.
+`server/go.mod` requires `github.com/AgoraIO/agora-agents-go/v2` v2.21.0, the first release with `RimePrism`. `make setup` downloads it with the other Go modules. To add it to your own app, run `go get github.com/AgoraIO/agora-agents-go/v2@v2.21.0`.
 
 ## Deploy
 
-Deploy `client/` and `server/` separately. Set `AGENT_BACKEND_URL` in the Next.js deployment to the public Go backend URL, and keep `AGORA_APP_CERTIFICATE` and `RIME_API_KEY` on the server. A `Dockerfile` for the backend is in the repo root. It copies only `server/`, so the image cannot see the local SDK checkout: once SDK v2.21.0 is published, remove the `replace` directive from `server/go.mod` before you build it.
+Deploy `client/` and `server/` separately. Set `AGENT_BACKEND_URL` in the Next.js deployment to the public Go backend URL, and keep `AGORA_APP_CERTIFICATE` and `RIME_API_KEY` on the server. A `Dockerfile` for the backend is in the repo root; it copies only `server/`.
 
 ## Troubleshooting
 

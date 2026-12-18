@@ -4,6 +4,7 @@ Verification record, 2026-12-17. Docs were reviewed against the code on the same
 
 - Recipe: `agora-rime-prism-go`
 - SDK: Go `github.com/AgoraIO/agora-agents-go/v2` v2.21.0 (pre-release local checkout through the `replace` in `server/go.mod`)
+- Update, 2026-12-17: the recipe now builds against the published `github.com/AgoraIO/agora-agents-go/v2` v2.21.0; the `replace` directive is gone from `server/go.mod`
 
 ## Automated checks
 

@@ -29,7 +29,7 @@ The sections below (Start Here, Patterns, Anti-Patterns, etc.) remain the canoni
 - `agentkit.WithMllmDirectAudio(true)` sets `parameters.mllm_direct_audio: true`: caller audio goes straight to Prism. It needs `server_vad`, mono audio, SAL off and no SIP, and is fixed once the agent starts
 - The SDK routes every `vendor: rime` MLLM to Agora's preview endpoint with the `agora-feature` header (`agentkit.PreviewFeatureRimePrism`); Rime TTS (`tts.vendor: rime`) stays on production
 - Requires `RIME_API_KEY` in `server/.env`; optional `RIME_VOICE` (default `aurora`, `vendors.RimePrismDefaultVoice`)
-- SDK: `github.com/AgoraIO/agora-agents-go/v2` v2.21.0 or later (`server/go.mod`; a local `replace` is used until v2.21.0 is published)
+- SDK: `github.com/AgoraIO/agora-agents-go/v2` v2.21.0 or later (`server/go.mod`)
 - Stop-by-ID fallback must use `PreviewRequestOptions(agentkit.PreviewFeatureRimePrism)`; `AgoraClient.StopAgent` is production-only
 
 ## Supported Modes

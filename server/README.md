@@ -115,7 +115,7 @@ go test -run TestDryRunStartBody -v .
 
 ### SDK version
 
-`go.mod` requires `github.com/AgoraIO/agora-agents-go/v2` v2.21.0, the first release with `RimePrism`. Until v2.21.0 is published, a `replace` directive at the end of `go.mod` points at a local SDK checkout (`../../../../SDK_workspace/previews/rime-prism/agora-agents-go`). A clone without that checkout cannot build: point the `replace` at your own checkout of the SDK, or, once v2.21.0 is published, delete the `replace` directive and run `go mod tidy`.
+`go.mod` requires `github.com/AgoraIO/agora-agents-go/v2` v2.21.0 or later, the first release with `RimePrism`. `go mod download` (or `make setup`) fetches it.
 
 Manual checks:
 

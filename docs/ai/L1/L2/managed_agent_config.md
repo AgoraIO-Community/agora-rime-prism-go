@@ -30,7 +30,7 @@ agent := agentkit.NewAgent(
 }))
 ```
 
-`RimePrism` sends `vendor: rime`, defaults the URL to `wss://prism.api.rime.ai/v1/realtime` and `turn_detection` to `{mode: server_vad}`, and sends the voice as `params.voice`. `Instructions` becomes the first `mllm.messages` entry with role `system`. The SDK sends every `vendor: rime` MLLM to Agora's preview endpoint (`https://us-west-1-preview.ai.agora.io/...`) with the `agora-feature` header set to `agentkit.PreviewFeatureRimePrism`; the URL plays no part in routing. Rime TTS (`tts.vendor: rime`) is a different integration and stays on production. This support ships in `agora-agents-go/v2` v2.21.0, which `server/go.mod` requires (through a local `replace` until v2.21.0 is published).
+`RimePrism` sends `vendor: rime`, defaults the URL to `wss://prism.api.rime.ai/v1/realtime` and `turn_detection` to `{mode: server_vad}`, and sends the voice as `params.voice`. `Instructions` becomes the first `mllm.messages` entry with role `system`. The SDK sends every `vendor: rime` MLLM to Agora's preview endpoint (`https://us-west-1-preview.ai.agora.io/...`) with the `agora-feature` header set to `agentkit.PreviewFeatureRimePrism`; the URL plays no part in routing. Rime TTS (`tts.vendor: rime`) is a different integration and stays on production. This support ships in `agora-agents-go/v2` v2.21.0, which `server/go.mod` requires.
 
 ### Direct audio
 
@@ -141,7 +141,7 @@ After editing `agent.go`, run `make fmt && make verify-backend`.
 | Agent answers before the caller finishes             | Server VAD ended the turn at a mid-sentence pause.                     |
 | Agent state stuck in `IDLE`                          | `EnableRtm` is `false` in `WithAdvancedFeatures`, or RTM subscribed before login. |
 | Metrics events missing                               | `EnableMetrics` is not true, `DataChannel` is not `"rtm"`, or the service did not emit metrics. |
-| Build fails: `undefined: vendors.NewRimePrism` or `unknown field` | SDK older than v2.21.0, or the local `replace` path is missing; check `server/go.mod`. |
+| Build fails: `undefined: vendors.NewRimePrism` or `unknown field` | SDK older than v2.21.0; check `server/go.mod`. |
 
 ## See Also
 

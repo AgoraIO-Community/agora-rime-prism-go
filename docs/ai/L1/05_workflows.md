@@ -35,7 +35,7 @@ After editing, run `make fmt` and `make verify-backend`.
 ## Deploy the Client and Backend Separately
 
 - **Client (Next.js):** build via `cd client && pnpm build`. Configure `AGENT_BACKEND_URL` on the deploy target to the public URL of your Go service. Serve with `pnpm start` or any Node hosting platform.
-- **Backend (Go):** `make build-backend` produces `server/bin/agora-rime-prism-go`. Set `AGORA_APP_ID`, `AGORA_APP_CERTIFICATE`, `RIME_API_KEY`, and optionally `RIME_VOICE` and `PORT` in the runtime env. The root `Dockerfile` copies only `server/`, so remove the local SDK `replace` from `server/go.mod` (after v2.21.0 is published) before building the image. Expose `PORT` to your reverse proxy / load balancer.
+- **Backend (Go):** `make build-backend` produces `server/bin/agora-rime-prism-go`. Set `AGORA_APP_ID`, `AGORA_APP_CERTIFICATE`, `RIME_API_KEY`, and optionally `RIME_VOICE` and `PORT` in the runtime env. The root `Dockerfile` builds the backend from `server/` alone. Expose `PORT` to your reverse proxy / load balancer.
 - The two deploys never share env vars. The browser only ever needs `/api/*` to resolve via the rewrite layer.
 
 ## Verify Locally

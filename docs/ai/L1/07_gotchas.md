@@ -104,10 +104,6 @@ Prism declines weather, news, prices and the date. That is expected; the prompt 
 
 Prism tends to repeat phrases that appear in quotes in its instructions. `adaPrompt` follows Rime's [Prism prompting guide](https://docs.rime.ai/docs/prism/prompting): speech rules first, behaviour described rather than quoted, no re-introductions or repeated answers. Keep it that way when you edit the persona.
 
-## Local SDK `replace`
-
-`server/go.mod` ends with a `replace` to a local SDK checkout until v2.21.0 is published. The `Dockerfile` copies only `server/`, so Docker builds (and CI on a fresh runner) need the `replace` removed and `go mod tidy` run first.
-
 ## Related Deep Dives
 
 - [Managed Agent Config](L2/managed_agent_config.md) — Server-side defaults.

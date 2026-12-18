@@ -58,8 +58,6 @@ This repo is a complete working example: a Gin backend plus a Next.js client. Th
   go get github.com/AgoraIO/agora-agents-go/v2@v2.21.0
   ```
 
-  Until v2.21.0 is published, this repo's `server/go.mod` ends with a `replace` directive that points at a local SDK checkout (`../../../../SDK_workspace/previews/rime-prism/agora-agents-go`, relative to `server/`), and the backend builds only where that checkout exists. Point the `replace` at your own checkout, or, once v2.21.0 is published, delete the `replace` directive and run `go mod tidy`.
-
 - An Agora project with an App ID, an App Certificate and Conversational AI enabled ([Agora Console](https://console.agora.io/)).
 - A Rime API key. One key allows one concurrent session.
 
@@ -308,7 +306,6 @@ These need no live credentials. For a live check, put real values in `server/.en
 - Do not add `client/app/api/**/route.ts`. Route handlers shadow the rewrites and `make verify` fails.
 - `AGENT_BACKEND_URL` must be set for the client, or every `/api/*` call returns 404.
 - CORS allows all origins in this demo. Restrict it before exposing the Go service publicly.
-- The `Dockerfile` copies only `server/`, so it cannot use the local SDK `replace`. Remove the `replace` from `server/go.mod` (after v2.21.0 is published) before building the image.
 - Prism's server VAD ends the user's turn when it hears a pause, so a mute control must not stop or unpublish the mic track immediately. Send silence first (`track.setVolume(0)` for about 1.5 s), then call `track.setEnabled(false)` to release the device. Otherwise the user's turn never ends if they mute mid-sentence, because the VAD never hears the silence. Clear the pending release timer on unmute and on unmount. Do not unpublish to mute. See `client/src/components/ConversationComponent.tsx`:
 
 ```ts
