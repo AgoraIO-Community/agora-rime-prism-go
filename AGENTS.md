@@ -24,13 +24,14 @@ The sections below (Start Here, Patterns, Anti-Patterns, etc.) remain the canoni
 - Frontend: Next.js 16, React 19, TypeScript, Tailwind CSS, `agora-rtc-react`, `agora-rtm`, `agora-agent-client-toolkit`, and `agora-agent-uikit`
 - Backend: Go + Gin in `server`
 - Web API facade: Next rewrites in `client/next.config.ts`
-- Auth: Token007 generated from `AGORA_APP_ID` and `AGORA_APP_CERTIFICATE`
-- Default agent config: Rime Prism speech-to-speech MLLM via `vendors.NewRimePrism` (sends `vendor: rime`, the Prism URL `wss://prism.api.rime.ai/v1/realtime`, `params.voice` and `turn_detection: {mode: server_vad}`; no STT/LLM/TTS stages). The Ada system prompt goes in through `Instructions` and is sent as the first `mllm.messages` entry
-- `agentkit.WithMllmDirectAudio(true)` sets `parameters.mllm_direct_audio: true`: caller audio goes straight to Prism. It needs `server_vad`, mono audio, SAL off and no SIP, and is fixed once the agent starts
-- The SDK routes every `vendor: rime` MLLM to Agora's preview endpoint with the `agora-feature` header (`agentkit.PreviewFeatureRimePrism`); Rime TTS (`tts.vendor: rime`) stays on production
+- Auth: Token007 generated from `AGORA_APP_ID` and `AGORA_APP_CERTIFICATE`; `/get_config` issues an RTC + RTM client token with `agentkit.GenerateClientToken` (it cannot call the REST API)
+- Default agent config: Rime Prism speech-to-speech MLLM via `vendors.NewRimePrism` in a `pipeline.mode: realtime` pipeline (sends `vendor: rime`, the Prism URL `wss://prism.api.rime.ai/v1/realtime`, `credential: {mode: byok, fields: {api_key}}` and `params.voice`; no STT/LLM/TTS stages). Turn detection is the SDK default `pipeline.turn_detection: {type: server_vad}`. The Ada prompt and greeting live on the agent: `agentkit.WithInstructions` and `agentkit.WithGreeting`
+- Each start is an ephemeral session (`POST /v1/projects/{appid}/sessions/ephemeral`). Rime Prism is an Early Access provider: the SDK adds the `agora-feature: avatar-actions` header to the start request and rejects saving it as a reusable agent
+- Session options: `IdleTimeout` 30, `MaxDuration` 3600 s, `AudioScenario` `chorus`. No `Area`: the client uses the global host `https://agents.api.agora.io`
+- No direct audio: v2 sent `parameters.mllm_direct_audio`, which the v3 API has no field for yet. This version uses the standard audio path; the `v2` branch keeps direct audio
 - Requires `RIME_API_KEY` in `server/.env`; optional `RIME_VOICE` (default `aurora`, `vendors.RimePrismDefaultVoice`)
-- SDK: `github.com/AgoraIO/agora-agents-go/v2` v2.21.0 or later (`server/go.mod`)
-- Stop-by-ID fallback must use `PreviewRequestOptions(agentkit.PreviewFeatureRimePrism)`; `AgoraClient.StopAgent` is production-only
+- SDK: `github.com/AgoraIO/agora-agents-go/v3` v3.0.0 (`server/go.mod`); the `v2` branch keeps the SDK v2 version
+- `/startAgent` returns the v3 session ID as `agent_id`. `/stopAgent` stops through the in-memory session handle, else by ID with `client.Sessions.Stop` (`POST .../sessions/{id}:stop`, no feature header); `404 TaskNotFound` and `409 TaskNotRunning`/`TaskConflict` count as already stopped (`sessionAlreadyStopped`)
 
 ## Supported Modes
 
@@ -62,8 +63,8 @@ The sections below (Start Here, Patterns, Anti-Patterns, etc.) remain the canoni
 - `client/src/components/ConversationComponent.tsx`: core real-time UI, RTC join, `AgoraVoiceAI`, mic UI.
 - `client/src/services/api.ts`: browser API client.
 - `server/main.go`: Gin entrypoints.
-- `server/agent.go`: Agora agent lifecycle wrapper, Ada prompt, Rime Prism config, preview stop fallback.
-- `server/agent_test.go`: start-body and preview-routing tests, including `TestDryRunStartBody`.
+- `server/agent.go`: Agora agent lifecycle wrapper, Ada prompt, Rime Prism config, stop-by-session-ID fallback (`v3SessionStopper`).
+- `server/agent_test.go`: v3 request tests against a local Platform API stub (start body, feature header, `:stop` calls), including `TestDryRunStartBody`.
 - `client/src/lib/metric-labels.ts`: `TTFB` label and tooltip for RTM metrics (unit-tested in `metric-labels.test.ts`).
 - `client/src/components/QuickstartPreCallCard.tsx`: pre-call card with the **Try saying** openers.
 - `client/src/components/QuickstartPipelineMetrics.tsx`: single **Rime Prism** pipeline badge with its `TTFB` metric.
@@ -75,8 +76,8 @@ The sections below (Start Here, Patterns, Anti-Patterns, etc.) remain the canoni
 - Keep RTC client creation StrictMode-safe.
 - Keep transcript speaker mapping based on actual UIDs, not heuristics.
 - Mute sends silence before releasing the mic: `setVolume(0)`, then `setEnabled(false)` after `MUTE_RELEASE_DELAY_MS` (1.5 s). Never stop or unpublish the track immediately, or Prism's server VAD never hears the silence that ends the user's turn.
-- Keep the Prism URL and `turn_detection` on the SDK defaults; direct audio requires `server_vad`.
-- Keep `agentkit.WithMllmDirectAudio(true)` only while the session meets its requirements (mono, SAL off, no SIP). It cannot be changed after start.
+- Keep the Prism URL and `turn_detection` on the SDK defaults; Prism needs `server_vad`.
+- Keep the prompt and greeting on the agent (`agentkit.WithInstructions`, `agentkit.WithGreeting`), not on `vendors.RimePrismOptions`.
 - The `ttfb` metric is measured inside the agent. Label it `TTFB`, never latency.
 
 ## Working Rules

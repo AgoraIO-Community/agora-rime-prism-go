@@ -5,7 +5,7 @@ recipe_slug: agora-rime-prism-go
 recipe_name: Agora Rime Prism (Go)
 extension_points:
   - id: agent.rime-prism
-    name: Rime Prism session (voice, prompt, greeting, direct audio)
+    name: Rime Prism session (voice, prompt, greeting, session options)
   - id: api.routes
     name: Go backend routes exposed through Next rewrites
   - id: ui.conversation
@@ -21,10 +21,10 @@ invariants:
     summary: AGORA_APP_CERTIFICATE and RIME_API_KEY stay on the Go server
   - id: uid.concrete-rtm
     summary: RTM login and renewal use concrete non-zero UIDs
-  - id: agent.rime-preview-route
-    summary: the SDK routes every vendor rime MLLM to the preview endpoint, and stop-by-ID uses PreviewRequestOptions(agentkit.PreviewFeatureRimePrism)
-  - id: agent.direct-audio
-    summary: parameters.mllm_direct_audio is true and needs server_vad turn detection, mono audio, SAL off and no SIP; it is fixed at start
+  - id: agent.rime-eap-session
+    summary: each start is an ephemeral v3 session; the SDK adds the agora-feature avatar-actions header to the start request, and stop-by-ID uses client.Sessions.Stop with no feature header
+  - id: agent.standard-audio
+    summary: the v3 API has no mllm_direct_audio field, so this version uses the standard audio path; the v2 branch keeps direct audio
   - id: metrics.ttfb-not-latency
     summary: the mllm ttfb metric is labelled TTFB with a tooltip and is never presented as end-to-end latency
   - id: audio.mute-sends-silence
@@ -35,7 +35,7 @@ stable_contracts:
   - id: api.config
     summary: GET /api/get_config returns app_id, token, uid, channel_name, and agent_uid
   - id: api.lifecycle
-    summary: POST /api/startAgent starts a session; POST /api/stopAgent stops it by agentId
+    summary: POST /api/startAgent starts a session and returns its v3 session ID as agent_id; POST /api/stopAgent stops it by agentId
   - id: verification.make
     summary: root Make targets are the canonical setup, dev, build, test, and verification interface
 ---
@@ -44,18 +44,18 @@ stable_contracts:
 
 ## Goal
 
-Add a voice agent powered by Rime Prism to a Go application. Prism is a speech-to-speech model from Rime: it hears the caller and speaks the reply, with no separate STT, LLM or TTS stage, so Agora's Conversational AI Engine runs it as a single `mllm` stage. A Go backend issues Agora tokens and starts the agent in an Agora channel through the Agora Go Agent SDK. A browser client joins the same channel over RTC, publishes the microphone, and receives transcripts, agent state and metrics over RTM.
+Add a voice agent powered by Rime Prism to a Go application. Prism is a speech-to-speech model from Rime: it hears the caller and speaks the reply, with no separate STT, LLM or TTS stage, so Agora's Conversational AI Engine runs it as a single `mllm` stage in a `realtime` pipeline. A Go backend issues Agora tokens and starts the agent in an Agora channel through the Agora Go Agent SDK. A browser client joins the same channel over RTC, publishes the microphone, and receives transcripts, agent state and metrics over RTM.
 
-This repo is a complete working example: a Gin backend plus a Next.js client. The agent is Ada, an agentic developer advocate from Agora. Rime Prism is a preview model; the SDK routes it to Agora's preview endpoint for you.
+This repo is a complete working example: a Gin backend plus a Next.js client. The agent is Ada, an agentic developer advocate from Agora. Rime Prism is an Early Access (EAP) provider: each start is an ephemeral session, and the SDK adds the `agora-feature: avatar-actions` header for you. The `v2` branch keeps the SDK v2 version of this recipe.
 
 ## Stack and prerequisites
 
 - Go 1.23 or newer (`server/go.mod` declares `go 1.23.0`).
 - Node.js 22 or newer and pnpm for the example client (`packageManager` is `pnpm@10.23.0`). GNU Make.
-- Go SDK: `github.com/AgoraIO/agora-agents-go/v2` v2.21.0 or newer, the first release with `RimePrism`. Install it in your own app:
+- Go SDK: `github.com/AgoraIO/agora-agents-go/v3` v3.0.0. Install it in your own app:
 
   ```bash
-  go get github.com/AgoraIO/agora-agents-go/v2@v2.21.0
+  go get github.com/AgoraIO/agora-agents-go/v3@v3.0.0
   ```
 
 - An Agora project with an App ID, an App Certificate and Conversational AI enabled ([Agora Console](https://console.agora.io/)).
@@ -88,7 +88,7 @@ The client needs `AGENT_BACKEND_URL` so Next can rewrite `/api/*` to Go; `make d
 ## Architecture
 
 - [`server/main.go`](../../server/main.go): Gin routes `GET /get_config`, `POST /startAgent`, `POST /stopAgent`, CORS, `.env` loading, and the `500` responses when configuration is missing.
-- [`server/agent.go`](../../server/agent.go): token generation, validation, the Ada prompt, the Rime Prism agent, session start and stop, and the preview stop fallback.
+- [`server/agent.go`](../../server/agent.go): token generation, validation, the Ada prompt, the Rime Prism agent, session start and stop, and the stop-by-session-ID fallback.
 - [`client/next.config.ts`](../../client/next.config.ts): rewrites `/api/*` to `AGENT_BACKEND_URL`.
 - [`client/src/services/api.ts`](../../client/src/services/api.ts): browser calls to `/api/*`.
 - [`client/src/components/LandingPage.tsx`](../../client/src/components/LandingPage.tsx): bootstrap, RTM login and token renewal.
@@ -99,7 +99,7 @@ The client needs `AGENT_BACKEND_URL` so Next can rewrite `/api/*` to Go; `make d
 Flow:
 
 1. The browser calls `GET /api/get_config`. Go returns `app_id`, a token, the user `uid`, a channel name and an `agent_uid`.
-2. The browser calls `POST /api/startAgent` and, at the same time, logs in to RTM with the same token and user UID and subscribes to the channel. Go builds the Rime Prism agent with direct audio and starts a session on the preview endpoint.
+2. The browser calls `POST /api/startAgent` and, at the same time, logs in to RTM with the same token and user UID and subscribes to the channel. Go builds the Rime Prism agent and starts an ephemeral session (`POST /v1/projects/{appid}/sessions/ephemeral`) with the `agora-feature: avatar-actions` header.
 3. The conversation view joins RTC with the same token and publishes the microphone.
 4. The agent joins the channel. Transcripts, agent state, metrics and errors reach the browser over RTM.
 5. On hangup the browser calls `POST /api/stopAgent` with the `agentId`.
@@ -108,15 +108,21 @@ Flow:
 
 ### Generate RTC + RTM tokens
 
-One token from `GenerateConvoAIToken` carries both RTC and RTM privileges. The UID must be concrete and non-zero, because RTM login is bound to it ([`server/agent.go`](../../server/agent.go)):
+One client token from `GenerateClientToken` carries both RTC and RTM privileges; it cannot call the Conversational AI REST API. The UID must be concrete and non-zero, because RTM login is bound to it ([`server/agent.go`](../../server/agent.go)):
 
 ```go
 expiry, err := agentkit.ExpiresInHours(1)
-token, err := agentkit.GenerateConvoAIToken(agentkit.GenerateConvoAITokenOptions{
+if err != nil {
+	return nil, fmt.Errorf("resolve token expiry: %w", err)
+}
+
+// RTC + RTM only: the client joins the channel and reads agent events over RTM,
+// but this token cannot call the Conversational AI REST API.
+token, err := agentkit.GenerateClientToken(agentkit.GenerateClientTokenOptions{
 	AppID:          s.appID,
 	AppCertificate: s.certificate,
 	ChannelName:    channelName,
-	UID:            userUID,
+	UID:            strconv.Itoa(userUID),
 	TokenExpire:    expiry,
 })
 ```
@@ -124,8 +130,8 @@ token, err := agentkit.GenerateConvoAIToken(agentkit.GenerateConvoAITokenOptions
 Create the SDK client once at startup:
 
 ```go
+// Area is optional. The default uses the global host, https://agents.api.agora.io.
 agoraClient := agentkit.NewAgoraClient(agentkit.AgoraClientOptions{
-	Area:           option.AreaUS,
 	AppID:          appID,
 	AppCertificate: certificate,
 })
@@ -137,68 +143,78 @@ agoraClient := agentkit.NewAgoraClient(agentkit.AgoraClientOptions{
 
 ### Build and start the agent
 
-```go
-agent := agentkit.NewAgent(
-	s.sessionClient,
-	// RTM delivers transcripts, agent state, metrics and errors to the browser.
-	agentkit.WithAdvancedFeatures(&agentkit.AdvancedFeatures{
-		EnableRtm: &enableRTM,
-	}),
-	agentkit.WithParameters(&agentkit.SessionParams{
-		DataChannel:        &dataChannel, // "rtm"
-		EnableErrorMessage: &enableErrorMessage,
-		EnableMetrics:      &enableMetrics,
-	}),
-	// Send caller audio straight to Prism (parameters.mllm_direct_audio).
-	agentkit.WithMllmDirectAudio(true),
-).WithMllm(vendors.NewRimePrism(vendors.RimePrismOptions{
-	APIKey:          s.rimeAPIKey,
-	Voice:           s.rimeVoice, // default "aurora"
-	Instructions:    adaPrompt,
-	GreetingMessage: s.greeting,
-}))
+`agent()` builds the speech-to-speech agent. The prompt and greeting live on the agent, not on the vendor options:
 
-session := agent.CreateSession(agentkit.CreateSessionOptions{
-	Channel:         channelName,
-	AgentUID:        strconv.Itoa(agentUID),
-	RemoteUIDs:      []string{strconv.Itoa(userUID)},
-	EnableStringUID: &enableStringUID, // false
-	IdleTimeout:     &idleTimeout,     // 30 seconds
-	ExpiresIn:       expiresIn,
+```go
+return agentkit.NewAgent(
+	s.sessionClient,
+	agentkit.WithInstructions(adaPrompt),
+	agentkit.WithGreeting(s.greeting),
+).WithMllm(vendors.NewRimePrism(vendors.RimePrismOptions{
+	APIKey: s.rimeAPIKey,
+	Voice:  s.rimeVoice,
+}))
+```
+
+`start` validates the request, then creates and starts an ephemeral session:
+
+```go
+idleTimeout := 30
+maxDuration := 3600 // hard stop after one hour (seconds)
+
+// An ephemeral session runs this configuration once without saving it.
+session := s.agent().CreateSession(agentkit.CreateSessionOptions{
+	Channel:       channelName,
+	AgentUID:      strconv.Itoa(agentUID),
+	RemoteUIDs:    []string{strconv.Itoa(userUID)},
+	IdleTimeout:   &idleTimeout,
+	MaxDuration:   &maxDuration,
+	AudioScenario: "chorus", // web client → ultra-low-latency chorus profile
 })
+
+ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+defer cancel()
+
+// Start returns the session ID, which /stopAgent needs.
 agentID, err := session.Start(ctx)
 ```
 
-`enableRTM`, `enableErrorMessage` and `enableMetrics` are `true`, and `dataChannel` is `agentkit.ParametersDataChannel("rtm")`. Keep the returned `agentID`; the client needs it to stop the session. This repo also keeps the `session` in memory, keyed by agent ID.
+Keep the returned session ID; `/startAgent` returns it as `agent_id` and the client needs it to stop the session. This repo also keeps the `session` in memory, keyed by that ID.
 
-The resolved `properties.mllm` block:
+The resolved `agent` block of `POST /v1/projects/{appid}/sessions/ephemeral`:
 
 ```json
 {
-  "vendor": "rime",
-  "url": "wss://prism.api.rime.ai/v1/realtime",
-  "api_key": "<RIME_API_KEY>",
-  "params": { "voice": "aurora" },
-  "turn_detection": { "mode": "server_vad" },
-  "messages": [{ "role": "system", "content": "<adaPrompt>" }],
-  "greeting_message": "Hi there! I'm Ada from Agora. What would you like to know about building voice agents?"
+  "instructions": "<adaPrompt>",
+  "greeting": { "mode": "text", "text": "Hi there! I'm Ada from Agora. What would you like to know about building voice agents?" },
+  "pipeline": {
+    "mode": "realtime",
+    "mllm": {
+      "vendor": "rime",
+      "url": "wss://prism.api.rime.ai/v1/realtime",
+      "credential": { "mode": "byok", "fields": { "api_key": "<RIME_API_KEY>" } },
+      "params": { "voice": "aurora" }
+    },
+    "turn_detection": { "type": "server_vad" }
+  }
 }
 ```
 
-Print the whole request, including the preview URL and header, without calling Agora: `cd server && go test -run TestDryRunStartBody -v .`
+The same request carries `lifecycle: { idle_timeout_ms: 30000, max_duration_ms: 3600000 }` and `transport: { type: rtc, channel, uid (agent UID), subscribe_uids: [user UID], audio_scenario: chorus, token }`.
+
+Print the whole request, including the ephemeral session path and the `agora-feature` header, without calling Agora (the SDK sends to a local stub): `cd server && go test -run TestDryRunStartBody -v .`
 
 ### What the SDK does for you
 
 - It sends `vendor: rime` with the Prism URL `wss://prism.api.rime.ai/v1/realtime`. You do not set it.
-- It defaults `turn_detection` to `{mode: server_vad}`.
-- `Voice` is sent as `mllm.params.voice`. `Instructions` becomes the first `mllm.messages` entry (role `system`), and `GreetingMessage` is spoken when the agent joins.
-- It sets `advanced_features.enable_mllm`.
-- It routes every `vendor: rime` MLLM, for the whole session lifecycle, to Agora's preview endpoint (`https://us-west-1-preview.ai.agora.io/...`) with the `agora-feature` header (`agentkit.PreviewFeatureRimePrism`). No headers or extra code are needed for start. Rime TTS (`tts.vendor: rime`) is unrelated and stays on production.
-- It never sets `mllm_direct_audio` on its own; the recipe asks for it with `agentkit.WithMllmDirectAudio(true)`.
+- It defaults `pipeline.turn_detection` to `{type: server_vad}`.
+- `APIKey` is sent as `mllm.credential: {mode: byok, fields: {api_key}}` and `Voice` as `mllm.params.voice`. `WithInstructions` sets `agent.instructions`, and `WithGreeting` sets the greeting spoken when the agent joins.
+- It detects Rime Prism as an Early Access provider, runs it as an ephemeral session and adds the `agora-feature: avatar-actions` header to the start request. No headers or extra code are needed. EAP providers run as ephemeral sessions only; the SDK rejects saving them as reusable agents. Rime TTS (`tts.vendor: rime`) in a cascaded pipeline is unrelated.
+- It converts `IdleTimeout` and `MaxDuration` (seconds) to `lifecycle.idle_timeout_ms` and `lifecycle.max_duration_ms`, and `AudioScenario` to `transport.audio_scenario`.
 
 ### Direct audio
 
-`parameters.mllm_direct_audio: true` sends the caller's audio straight to Prism instead of through Agora's audio pipeline. In our tests it cut about 250 to 300 ms from the time between the end of the caller's speech and the agent's first audio. It requires `turn_detection.mode` `server_vad`, mono audio, SAL (selective attention locking) off and no SIP or telephony, all of which this session meets. It is fixed when the agent starts; an update call cannot change it.
+The SDK v2 version of this recipe sent `parameters.mllm_direct_audio: true`, which streams the caller's audio straight to Prism. The v3 API has no field for it yet, so this version uses the standard audio path. The `v2` branch keeps direct audio.
 
 ### Turn-taking and the prompt
 
@@ -212,7 +228,7 @@ The prompt follows Rime's [Prism prompting guide](https://docs.rime.ai/docs/pris
 
 - **Speech rules come first.** Everything Ada says is heard, not read, so the prompt opens with how to speak: plain conversational sentences, no markdown, lists or symbols, and short replies.
 - **Describe behaviour instead of quoting phrases.** Prism tends to repeat phrases that appear in quotes in its instructions, so the prompt says what Ada should do rather than giving her lines to say.
-- **Keep the conversation moving.** Ada does not re-introduce herself or repeat earlier answers, and answers briefly when the caller only reacts. Whenever the caller asks who she is, how she works or how the demo is built, she explains the setup (Rime's Prism speech-to-speech model with direct audio, the Agora Agents SDK server, the Agora channel and RTM transcripts), without volunteering it otherwise. She has no tools or live data, and the prompt says so.
+- **Keep the conversation moving.** Ada does not re-introduce herself or repeat earlier answers, and answers briefly when the caller only reacts. Whenever the caller asks who she is, how she works or how the demo is built, she explains the setup (Rime's Prism speech-to-speech model, the Agora Agents SDK server, the Agora channel and RTM transcripts), without volunteering it otherwise. She has no tools or live data, and the prompt says so.
 
 The prompt is where you change the persona: edit `adaPrompt` and `defaultGreeting` in [`server/agent.go`](../../server/agent.go). Keep the speech rules at the top, and describe any new behaviour rather than quoting lines for Ada to say.
 
@@ -222,25 +238,21 @@ Caller transcripts arrive once per completed turn. Agent transcripts stream per 
 
 The agent publishes a `ttfb` metric (module `mllm`). It is measured inside the agent, so it is not end-to-end latency and can read a few milliseconds. The client shows it as `TTFB <n>ms` on the **Rime Prism** pipeline badge, with a tooltip that says what it measures (`describeMetric` in `client/src/lib/metric-labels.ts`).
 
-### Stop by agent ID
+### Stop by session ID
 
-`session.Stop` is tried first. If the in-memory session is gone, for example after a restart, stop by ID. `client.StopAgent` targets production only and does not know preview agents, so call `Agents.Stop` with a ConvoAI token and the preview request options:
+`session.Stop` is tried first. If the in-memory session is gone, for example after a restart, stop by session ID with `client.Sessions.Stop` (`POST /v1/projects/{appid}/sessions/{id}:stop`). No feature header is needed after start:
 
 ```go
-token, err := agentkit.GenerateConvoAIToken(agentkit.GenerateConvoAITokenOptions{
-	AppID:          p.client.AppID(),
-	AppCertificate: p.client.AppCertificate(),
-	ChannelName:    "stop",
-	UID:            0,
-})
-opts := append([]option.RequestOption{option.WithToken(token)},
-	p.client.PreviewRequestOptions(agentkit.PreviewFeatureRimePrism)...)
-err = p.client.Agents.Stop(ctx, &Agora.StopAgentsRequest{Appid: p.client.AppID(), AgentID: agentID}, opts...)
-var apiErr *core.APIError
-if errors.As(err, &apiErr) && apiErr.StatusCode == http.StatusNotFound {
-	return nil // already stopped
+func (s v3SessionStopper) Stop(ctx context.Context, sessionID string) error {
+	_, err := s.client.Sessions.Stop(ctx, sessionID)
+	if sessionAlreadyStopped(err) {
+		return nil
+	}
+	return err
 }
 ```
+
+`sessionAlreadyStopped` treats `404 TaskNotFound` and `409 TaskNotRunning` or `TaskConflict` as already stopped, on both the handle and the by-ID path.
 
 ### Client side
 
@@ -261,7 +273,7 @@ The browser calls these through Next at `/api/*`. Go serves them without the `/a
 | `POST /api/startAgent` | `{ channelName, rtcUid, userUid }` | `{ code, msg, data: { agent_id, channel_name, status } }` |
 | `POST /api/stopAgent` | `{ agentId }` | `{ code, msg }` |
 
-Validation errors return 400 with `{ "detail": "..." }` (empty `channelName`, `rtcUid` or `userUid` at 0 or less, empty `agentId`). If the server is missing configuration, every route returns 500 with `Service not configured: <error>`. Other start or stop failures return 500 with the error, for example `start agent: ...`.
+Validation errors return 400 with `{ "detail": "..." }` (empty `channelName`, `rtcUid` or `userUid` at 0 or less, empty `agentId`, a channel over 64 bytes, or a UID over 2147483647, on both `get_config` and `startAgent`). If the server is missing configuration, every route returns 500 with `Service not configured: <error>`. Other start or stop failures return 500 with the error, for example `start agent: ...`.
 
 ## Customize
 
@@ -270,8 +282,7 @@ Validation errors return 400 with `{ "detail": "..." }` (empty `channelName`, `r
 | Voice | `RIME_VOICE` in `server/.env`. |
 | Persona and greeting | `adaPrompt` and `defaultGreeting` in `server/agent.go`. Follow [Prompting Prism](#prompting-prism) and keep the "no tools or live data" guidance. |
 | Pre-call openers | `OPENERS` in `client/src/components/QuickstartPreCallCard.tsx`. |
-| Direct audio | `agentkit.WithMllmDirectAudio(true)` in `server/agent.go`. Remove it if you add SAL, SIP or non-mono audio. |
-| RTM, metrics, idle timeout, expiry | `WithParameters`, `WithAdvancedFeatures` and `CreateSessionOptions` in `server/agent.go`. |
+| Idle timeout, max duration, audio scenario | `CreateSessionOptions` in `server/agent.go`. |
 | Metric labels | `client/src/lib/metric-labels.ts` and its test. |
 | Request or response fields | `server/main.go`, `client/src/services/api.ts` and `client/scripts/verify-api-contracts.ts`. Change all three together. |
 | UI | `client/src/components/`, `client/src/lib/conversation.ts`, `client/src/types/conversation.ts`. |
@@ -293,15 +304,15 @@ These need no live credentials. For a live check, put real values in `server/.en
 
 ## Gotchas
 
-- Keep the Prism URL and `turn_detection` on the SDK defaults. Routing does not depend on the URL: the SDK routes every `vendor: rime` MLLM to Agora's preview endpoint. Preview routing needs SDK v2.21.0 or later.
-- Stop-by-ID must use `PreviewRequestOptions(agentkit.PreviewFeatureRimePrism)` plus a ConvoAI token. `AgoraClient.StopAgent` is production-only and cannot find a preview agent.
+- Keep the Prism URL and `turn_detection` on the SDK defaults. The SDK adds the `agora-feature: avatar-actions` header to the start request; a `400` or `403` on start points at the project not being entitled to that Early Access feature.
+- Stop-by-ID uses `client.Sessions.Stop` with no feature header. `/startAgent`'s `agent_id` is the v3 session ID.
 - One Rime API key allows one concurrent session. A second start fails (Agora answers with HTTP 429, which this backend returns as `500 start agent: ...`) or the agent fails to join. Stop the other session, or wait about 30 s for it to time out, and retry.
-- Direct audio is fixed at start and needs `server_vad`, mono audio, SAL off and no SIP.
+- No direct audio: the v3 API has no `mllm_direct_audio` field yet, so this version uses the standard audio path. Use the `v2` branch if you need direct audio.
 - The `ttfb` metric is not latency. Keep the `TTFB` label and tooltip.
 - Prism has no tools or live data. A refusal to give the weather or the news is expected.
 - Keep `AGORA_APP_CERTIFICATE` and `RIME_API_KEY` on the server. Never put them in `client/` or `NEXT_PUBLIC_*` variables.
 - Tokens: the user UID must be non-zero for RTM. Tokens last one hour in this repo; renew RTC and RTM before expiry.
-- `idle_timeout` is 30 seconds here (`IdleTimeout` in `CreateSessionOptions`): the agent leaves 30 seconds after the caller leaves the channel, so an abandoned call ends on its own. Raise it if callers reconnect slowly.
+- The idle timeout is 30 seconds here (`IdleTimeout` in `CreateSessionOptions`, sent as `lifecycle.idle_timeout_ms` 30000): the agent leaves 30 seconds after the caller leaves the channel, so an abandoned call ends on its own. Raise it if callers reconnect slowly.
 - There is no STT, LLM or TTS configuration. Do not add one next to the MLLM.
 - Do not add `client/app/api/**/route.ts`. Route handlers shadow the rewrites and `make verify` fails.
 - `AGENT_BACKEND_URL` must be set for the client, or every `/api/*` call returns 404.

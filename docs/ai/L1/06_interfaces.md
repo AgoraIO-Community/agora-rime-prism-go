@@ -8,8 +8,8 @@
 
 | Path           | Method | Request                                                         | Success (200)                                                                                | Errors                                                  |
 | -------------- | ------ | --------------------------------------------------------------- | -------------------------------------------------------------------------------------------- | ------------------------------------------------------- |
-| `/get_config`  | GET    | Query: optional `channel`, optional `uid`                       | `{ "code": 0, "msg": "success", "data": { app_id, token, uid, channel_name, agent_uid } }`   | `400` invalid uid; `500` `service == nil`; `toHTTPError` |
-| `/startAgent`  | POST   | JSON `{ channelName, rtcUid, userUid }` (`startAgentRequest`)   | `{ "code": 0, "msg": "success", "data": { agent_id, channel_name, status } }`                | `400` invalid JSON or validation error; `500` other service errors |
+| `/get_config`  | GET    | Query: optional `channel`, optional `uid`                       | `{ "code": 0, "msg": "success", "data": { app_id, token, uid, channel_name, agent_uid } }`   | `400` invalid uid, channel over 64 bytes or uid over 2147483647; `500` `service == nil`; `toHTTPError` |
+| `/startAgent`  | POST   | JSON `{ channelName, rtcUid, userUid }` (`startAgentRequest`)   | `{ "code": 0, "msg": "success", "data": { agent_id, channel_name, status } }` (`agent_id` is the v3 session ID) | `400` invalid JSON or validation error (including `channelName` over 64 bytes, UIDs over 2147483647); `500` other service errors |
 | `/stopAgent`   | POST   | JSON `{ agentId }` (`stopAgentRequest`)                          | `{ "code": 0, "msg": "success" }`                                                            | `400` invalid JSON or validation error; `500` other service errors |
 
 All routes go through `cors.New(...)` with `AllowAllOrigins: true` and methods `GET`/`POST`/`OPTIONS`.
@@ -48,75 +48,76 @@ Error responses use `{ "detail": "..." }`, not the success envelope.
 ```json
 {
   "app_id": "string",
-  "token": "string",                // built by agentkit.GenerateConvoAIToken
+  "token": "string",                // built by agentkit.GenerateClientToken
   "uid": "string",                  // serialized number
   "channel_name": "string",
   "agent_uid": "string"
 }
 ```
 
-Token expiry is `agentkit.ExpiresInHours(1)`. The same token grants RTC and RTM privileges.
+Token expiry is `agentkit.ExpiresInHours(1)`. The same client token grants RTC and RTM privileges; it cannot call the Conversational AI REST API.
 
 If `RIME_API_KEY` (or an Agora value) is missing, the server still starts and every route returns `500` with `{"detail": "Service not configured: <error>"}`, for example `RIME_API_KEY is required: add your Rime API key to server/.env`.
 
 ## Agent Payload (Rime Prism MLLM)
 
-The SDK sends `vendor: rime` and routes every `vendor: rime` MLLM to Agora's preview endpoint with the `agora-feature` header (`agentkit.PreviewFeatureRimePrism`). The Go server does not POST a hand-written JSON payload to Agora — it uses the SDK builder chain in `server/agent.go`:
+Each start is an ephemeral session: `POST /v1/projects/{appid}/sessions/ephemeral`. Rime Prism is an Early Access provider, so the SDK adds the `agora-feature: avatar-actions` header to the start request. The Go server does not POST a hand-written JSON payload to Agora — it uses the SDK builder chain in `server/agent.go`:
 
 ```go
-agent := agentkit.NewAgent(
-    /* RTM advanced feature + parameters; prompt and greeting live on the MLLM options */
-    agentkit.WithAdvancedFeatures(&agentkit.AdvancedFeatures{
-        EnableRtm: &enableRTM,
-    }),
-    agentkit.WithParameters(&agentkit.SessionParams{
-        DataChannel:        &dataChannel,        // "rtm"
-        EnableErrorMessage: &enableErrorMessage, // true
-        EnableMetrics:      &enableMetrics,      // true
-    }),
-    agentkit.WithMllmDirectAudio(true), // parameters.mllm_direct_audio: true
-).
-    WithMllm(vendors.NewRimePrism(vendors.RimePrismOptions{
-        APIKey:          rimeAPIKey, // RIME_API_KEY
-        Voice:           rimeVoice,  // RIME_VOICE, default vendors.RimePrismDefaultVoice ("aurora")
-        Instructions:    adaPrompt, // sent as the first mllm.messages entry (role system)
-        GreetingMessage: greeting,
-    }))
-
-session := agent.CreateSession(agentkit.CreateSessionOptions{
-    Channel:         channelName,
-    AgentUID:        strconv.Itoa(agentUID),
-    RemoteUIDs:      []string{strconv.Itoa(userUID)},
-    EnableStringUID: &enableStringUID,
-    IdleTimeout:     &idleTimeout,
-    ExpiresIn:       expiresIn,
-})
-agentID, err := session.Start(ctx)
+return agentkit.NewAgent(
+	s.sessionClient,
+	agentkit.WithInstructions(adaPrompt),
+	agentkit.WithGreeting(s.greeting),
+).WithMllm(vendors.NewRimePrism(vendors.RimePrismOptions{
+	APIKey: s.rimeAPIKey,
+	Voice:  s.rimeVoice,
+}))
 ```
 
-Resolved `properties.mllm` and `properties.parameters` (print the full body with `cd server && go test -run TestDryRunStartBody -v .`):
+```go
+session := s.agent().CreateSession(agentkit.CreateSessionOptions{
+	Channel:       channelName,
+	AgentUID:      strconv.Itoa(agentUID),
+	RemoteUIDs:    []string{strconv.Itoa(userUID)},
+	IdleTimeout:   &idleTimeout,
+	MaxDuration:   &maxDuration,
+	AudioScenario: "chorus", // web client → ultra-low-latency chorus profile
+})
+```
+
+Resolved start body (print the full body with `cd server && go test -run TestDryRunStartBody -v .`):
 
 ```json
 {
-  "mllm": {
-    "vendor": "rime",
-    "url": "wss://prism.api.rime.ai/v1/realtime",
-    "api_key": "...",
-    "params": { "voice": "aurora" },
-    "turn_detection": { "mode": "server_vad" },
-    "messages": [{ "role": "system", "content": "You are Ada, ..." }],
-    "greeting_message": "Hi there! I'm Ada from Agora. What would you like to know about building voice agents?"
+  "agent": {
+    "instructions": "Everything you say is heard by the caller as speech; ...",
+    "greeting": { "mode": "text", "text": "Hi there! I'm Ada from Agora. What would you like to know about building voice agents?" },
+    "pipeline": {
+      "mode": "realtime",
+      "mllm": {
+        "vendor": "rime",
+        "url": "wss://prism.api.rime.ai/v1/realtime",
+        "credential": { "mode": "byok", "fields": { "api_key": "..." } },
+        "params": { "voice": "aurora" }
+      },
+      "turn_detection": { "type": "server_vad" }
+    }
   },
-  "parameters": {
-    "data_channel": "rtm",
-    "enable_error_message": true,
-    "enable_metrics": true,
-    "mllm_direct_audio": true
+  "lifecycle": { "idle_timeout_ms": 30000, "max_duration_ms": 3600000 },
+  "transport": {
+    "type": "rtc",
+    "channel": "...",
+    "uid": "<agent UID>",
+    "subscribe_uids": ["<user UID>"],
+    "audio_scenario": "chorus",
+    "token": "..."
   }
 }
 ```
 
-`url` and `turn_detection` are SDK defaults. No `asr`, `llm` or `tts` block is sent.
+`url` and `turn_detection` are SDK defaults. No `stt`, `llm` or `tts` block is sent, and no v2-only fields (`enable_rtm`, `data_channel`, `enable_metrics`, `enable_error_message`, `enable_string_uid`, `expires_in`, `mllm_direct_audio`).
+
+Stop: the in-memory session handle first, else `client.Sessions.Stop` (`POST /v1/projects/{appid}/sessions/{id}:stop`, no feature header). `404 TaskNotFound` and `409 TaskNotRunning`/`TaskConflict` count as already stopped.
 
 ## Metrics (Client-Side)
 

@@ -19,16 +19,15 @@
 
 Edit `server/agent.go`:
 
-- **Prompt:** modify the `adaPrompt` constant (passed as `Instructions`, sent as the first `mllm.messages` entry). Follow Rime's [Prism prompting guide](https://docs.rime.ai/docs/prism/prompting): keep the speech rules first and describe behaviour instead of quoting phrases, because Prism tends to repeat quoted phrases.
-- **Greeting:** change `defaultGreeting` in `server/agent.go`.
+- **Prompt:** modify the `adaPrompt` constant (passed to `agentkit.WithInstructions`, sent as `agent.instructions`). Follow Rime's [Prism prompting guide](https://docs.rime.ai/docs/prism/prompting): keep the speech rules first and describe behaviour instead of quoting phrases, because Prism tends to repeat quoted phrases.
+- **Greeting:** change `defaultGreeting` in `server/agent.go` (passed to `agentkit.WithGreeting`).
 - **Voice:** set `RIME_VOICE` in `server/.env` (sent as `mllm.params.voice`; default `aurora`).
-- **MLLM:** change `vendors.NewRimePrism(...)` options (it sends `vendor: rime`). The SDK defaults the URL and `turn_detection` (`server_vad`); keep `server_vad`, because direct audio requires it. Routing does not depend on the URL: the SDK routes every `vendor: rime` MLLM to Agora's preview endpoint.
-- **Direct audio:** `agentkit.WithMllmDirectAudio(true)` sets `parameters.mllm_direct_audio: true`. Remove it if the session adds SAL, SIP/telephony or non-mono audio. It cannot be changed after the agent starts.
+- **MLLM:** change `vendors.NewRimePrism(...)` options (it sends `vendor: rime`). The SDK defaults the URL and `pipeline.turn_detection` (`{type: server_vad}`); keep `server_vad`, because Prism needs it. The SDK adds the `agora-feature: avatar-actions` header to the ephemeral start request.
+- **Direct audio:** not available in this version. The v3 API has no `mllm_direct_audio` field yet, so the session uses the standard audio path; the `v2` branch keeps direct audio.
 - **Prompt scope:** Prism has no tools or live data. Keep the prompt steering away from lookups such as weather, news, prices or the date.
 - **Openers:** the **Try saying** suggestions are `OPENERS` in `client/src/components/QuickstartPreCallCard.tsx`.
-- **Stop path:** the by-ID fallback is `previewStopper` (`PreviewRequestOptions`), not `AgoraClient.StopAgent`.
-- **Agent parameters:** edit `agentkit.WithParameters(...)` / `WithAdvancedFeatures(...)` for server-side RTM data channel, error messages, and metrics.
-- **Session:** edit `agentkit.CreateSessionOptions{...}` fields like `IdleTimeout`, `ExpiresIn`, and `EnableStringUID`.
+- **Stop path:** the by-ID fallback is `v3SessionStopper` (`client.Sessions.Stop`, `POST .../sessions/{id}:stop`, no feature header).
+- **Session:** edit `agentkit.CreateSessionOptions{...}` fields `IdleTimeout` (30), `MaxDuration` (3600 seconds) and `AudioScenario` (`chorus`).
 
 After editing, run `make fmt` and `make verify-backend`.
 
@@ -68,7 +67,7 @@ make dev
 
 ## Token Renewal
 
-The browser receives `token-privilege-will-expire` from RTC and calls `getConfig()` twice — once with the RTC `client.uid`, once with the stored `agoraData.uid`. The Go backend re-issues RTM-capable RTC tokens via `agentkit.GenerateConvoAIToken`. If a request passes `uid=0`, the backend generates a non-zero UID because Agora RTC treats `0` as auto-assign but RTM token subjects cannot use `0`.
+The browser receives `token-privilege-will-expire` from RTC and calls `getConfig()` twice — once with the RTC `client.uid`, once with the stored `agoraData.uid`. The Go backend re-issues RTC + RTM client tokens via `agentkit.GenerateClientToken`. If a request passes `uid=0`, the backend generates a non-zero UID because Agora RTC treats `0` as auto-assign but RTM token subjects cannot use `0`.
 
 ## Update Module Guides After Behavior Changes
 

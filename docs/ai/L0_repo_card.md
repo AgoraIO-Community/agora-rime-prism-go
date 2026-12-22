@@ -1,6 +1,6 @@
 # agora-rime-prism-go — Repo Card
 
-> Rime Prism speech-to-speech voice agent (single `mllm` stage, direct audio, preview routing): Next.js web client + Go (Gin + Agora Go Agent SDK) backend.
+> Rime Prism speech-to-speech voice agent (single `mllm` stage, Agents SDK v3 ephemeral session, Early Access `avatar-actions` feature): Next.js web client + Go (Gin + Agora Go Agent SDK) backend.
 
 ## Identity
 
@@ -11,7 +11,7 @@
 | Language      | Go 1.23 (Gin) backend + Next.js 16 / React 19 / TypeScript client  |
 | Deploy Target | `client/` as Next.js app with rewrites to a reachable Go service   |
 | Owner         | Agora Conversational AI DevEx                                      |
-| Last Reviewed | 2026-12-17                                                         |
+| Last Reviewed | 2026-12-22                                                         |
 | Recipe Role   | `base`                                                             |
 | Recipe Version| `0.1.0`                                                            |
 | Recipe Status | `experimental`                                                     |
