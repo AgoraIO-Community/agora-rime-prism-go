@@ -26,11 +26,11 @@ Why: provider schemas, SDK builder fields, token behavior, and RTM event details
 Implement these pieces in order:
 
 1. Create a pnpm workspace with `client` as a workspace member and root Make targets that orchestrate backend, frontend, setup, doctor, verify, and clean tasks.
-2. Create `server/` as a Go 1.23+ module with Gin, gin-contrib CORS, godotenv, and `github.com/AgoraIO/agora-agents-go/v2`.
+2. Create `server/` as a Go 1.23+ module with Gin, gin-contrib CORS, godotenv, and `github.com/AgoraIO/agora-agents-go/v3` v3.0.0.
 3. Add `server/.env.example` with `AGORA_APP_ID`, `AGORA_APP_CERTIFICATE`, `RIME_API_KEY`, optional `PORT` and optional `RIME_VOICE`.
-4. Implement `server/agent.go` with `agentService` that reads env once, constructs `agentkit.AgoraClient`, generates one-hour RTC+RTM ConvoAI tokens, requires `RIME_API_KEY` (optional `RIME_VOICE`, default `vendors.RimePrismDefaultVoice`), builds a Rime Prism agent with `agentkit.WithMllmDirectAudio(true)` and `WithMllm(vendors.NewRimePrism(...))` (Ada prompt as `Instructions`), starts sessions, stores sessions by `agent_id`, and stops by active session or by a `previewStopper` fallback that uses `PreviewRequestOptions(agentkit.PreviewFeatureRimePrism)`. Require `github.com/AgoraIO/agora-agents-go/v2` v2.21.0 or later, the first release with `RimePrism`.
+4. Implement `server/agent.go` with `agentService` that reads env once, constructs `agentkit.AgoraClient` (no `Area`; the global host is the default), generates one-hour RTC+RTM client tokens, requires `RIME_API_KEY` (optional `RIME_VOICE`, default `vendors.RimePrismDefaultVoice`), builds a Rime Prism agent with `agentkit.WithInstructions(adaPrompt)`, `agentkit.WithGreeting(...)` and `WithMllm(vendors.NewRimePrism(...))`, starts ephemeral sessions (the SDK adds the `agora-feature: avatar-actions` header), stores sessions by the returned session ID (`agent_id`), and stops by active session or by a `client.Sessions.Stop` fallback that treats `404 TaskNotFound` and `409 TaskNotRunning`/`TaskConflict` as already stopped.
 5. Implement `server/main.go` with `GET /get_config`, `POST /startAgent`, and `POST /stopAgent`; load `.env` from the `server/` working directory.
-6. In `GET /get_config`, replace missing, zero, or negative UIDs with a generated non-zero UID, generate a one-hour token with `agentkit.GenerateConvoAIToken`, and return `{ app_id, token, uid, channel_name, agent_uid }`.
+6. In `GET /get_config`, replace missing, zero, or negative UIDs with a generated non-zero UID, reject a channel over 64 bytes or a UID over 2147483647 with `400`, generate a one-hour token with `agentkit.GenerateClientToken`, and return `{ app_id, token, uid, channel_name, agent_uid }`.
 7. Create a Next.js App Router web app under `client/` with React, TypeScript, Tailwind, `agora-rtc-react`, `agora-rtm`, `agora-agent-client-toolkit`, and `agora-agent-uikit`.
 8. Implement `client/next.config.ts` rewrites for `/api/get_config`, `/api/startAgent`, and `/api/stopAgent` to `${AGENT_BACKEND_URL}/...`; return no rewrites when the env var is missing.
 9. Implement `client/src/services/api.ts` as the only browser API facade for `getConfig`, `startAgent`, and `stopAgent`.
@@ -50,7 +50,7 @@ Implement these pieces in order:
 - `agentService.sessions` is process-local; production multi-instance deployments need external lifecycle state or a stateless stop strategy.
 - `useJoin`, `useLocalMicrophoneTrack`, and `usePublish` own normal mount/unmount lifecycle cleanup.
 - Transcript normalization remaps toolkit `uid="0"` before rendering.
-- `AdvancedFeatures.EnableRtm`, `SessionParams.DataChannel="rtm"`, `EnableErrorMessage`, and `EnableMetrics` stay enabled for transcript/state/metrics delivery.
+- The prompt and greeting live on the agent (`WithInstructions`, `WithGreeting`), not on the vendor options; the v2-only fields (`enable_rtm`, `data_channel`, `enable_metrics`, `enable_error_message`, `enable_string_uid`, `expires_in`, `mllm_direct_audio`) are not sent.
 
 ## Official Reference Links
 

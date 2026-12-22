@@ -21,9 +21,9 @@ Mark `AGORA_APP_CERTIFICATE` and `RIME_API_KEY` as secret in whichever deploy ho
 
 ## Token Issuance
 
-- `agentService.generateConfig` calls `agentkit.GenerateConvoAIToken(GenerateConvoAITokenOptions{..., TokenExpire: ExpiresInHours(1)})`.
-- The same token grants RTC and RTM privileges; `uid <= 0` is replaced with a generated UID before minting so RTM can log in with the token subject.
-- Sessions also carry `ExpiresIn: ExpiresInHours(1)` in `CreateSessionOptions`, so an idle session aligns with token expiry.
+- `agentService.generateConfig` calls `agentkit.GenerateClientToken(GenerateClientTokenOptions{..., TokenExpire: expiry})` with `expiry` from `agentkit.ExpiresInHours(1)`.
+- The same client token grants RTC and RTM privileges only; it cannot call the Conversational AI REST API. A channel over 64 bytes or a UID over 2147483647 is rejected with `400`; `uid <= 0` is replaced with a generated UID before minting so RTM can log in with the token subject.
+- Sessions also carry `MaxDuration: 3600` (seconds) in `CreateSessionOptions` (`lifecycle.max_duration_ms` 3600000), so a session stops after one hour, in line with token expiry.
 
 ## Token Renewal
 

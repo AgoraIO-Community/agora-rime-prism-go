@@ -27,7 +27,7 @@ There is **no ESLint config file** in the client — Biome is the only TS/JS lin
 - `ValueError`-like cases use `errors.New(...)` with messages that pass `isValidationError`; these become `400`. Anything else becomes `500`.
 - Logging uses the standard library `log` package; no structured logger is wired.
 - JSON: response envelope is always `gin.H{"code": 0, "msg": "success", "data": ...}` (the `data` field is omitted for endpoints that have no payload).
-- Pointers `intPtr`, `float64Ptr` exist as small helpers; do not introduce a generic package for one-line wrappers.
+- Do not introduce a generic package for one-line helpers.
 
 ## JSON Contract Style
 
@@ -58,7 +58,7 @@ When adding a new field, mirror its name in both `server/main.go` (or `agent.go`
 ## Testing
 
 - Go: `server/main_test.go` covers `parseOptionalInt`, `isValidationError`, `newAgentService` env requirement, `generateConfig`, `start`/`stop` validation, and `newRouter` validation routes. Add new helpers' tests alongside.
-- Go: `server/agent_test.go` checks the Rime start body (`vendor: rime`, URL, voice, `turn_detection.mode: server_vad`, system message, `mllm_direct_audio: true`, no `asr`/`llm`/`tts`), the preview URL and `agora-feature` header, and the preview stop path. `TestDryRunStartBody` logs the full request.
+- Go: `server/agent_test.go` runs the real SDK against a local Platform API stub (`httptest` server via `AGORA_AGENTS_V3_BASE_URL`). It checks the ephemeral session path (`POST .../sessions/ephemeral`), the `agora-feature: avatar-actions` header, `agent.instructions` and `agent.greeting`, `pipeline.mode: realtime` with a single `mllm` (`vendor: rime`, URL, `credential: {mode: byok, fields: {api_key}}`, `params.voice`, no `stt`/`llm`/`tts`), `pipeline.turn_detection: {type: server_vad}`, `lifecycle`, `transport`, the absence of v2 fields (including `mllm_direct_audio`), the `:stop` calls (handle, by ID, already stopped), `sessionAlreadyStopped`, and the 64-byte channel and 2147483647 UID limits. `TestDryRunStartBody` logs the full request.
 - Client: `client/src/lib/metric-labels.test.ts` covers the `TTFB` label and tooltip. Never label `ttfb` as latency.
 - Client: no Vitest harness. The three `client/scripts/*.ts` files are the regression suite — extend them when contracts change.
 
@@ -71,7 +71,7 @@ When adding a new field, mirror its name in both `server/main.go` (or `agent.go`
 
 ## Module Discipline
 
-- `server/agent.go` is the only place that imports `github.com/AgoraIO/agora-agents-go/v2`.
+- `server/agent.go` is the only place that imports `github.com/AgoraIO/agora-agents-go/v3`.
 - `client/src/services/api.ts` is the only place that hard-codes `/api/...` paths (apart from `next.config.ts`).
 - `client/scripts/` must remain dependency-free of `client/src/` — they run before `pnpm build` and stand alone.
 

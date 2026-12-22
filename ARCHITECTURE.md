@@ -41,9 +41,9 @@ Agora Cloud Services
 ## Shared Flow
 
 1. `GET /api/get_config` returns app ID, token, channel, user UID, and agent UID.
-2. `POST /api/startAgent` creates a Rime Prism agent session (single `mllm` block, no STT/LLM/TTS stages) scoped to the requesting user. `vendors.NewRimePrism` sends `vendor: rime`, the Prism URL, `params.voice`, the Ada prompt as the first `messages` entry, the greeting and `turn_detection: {mode: server_vad}` (SDK default). `agentkit.WithMllmDirectAudio(true)` adds `parameters.mllm_direct_audio: true`, so caller audio goes straight to Prism. The SDK routes every `vendor: rime` MLLM to Agora's preview endpoint with the `agora-feature` header (`agentkit.PreviewFeatureRimePrism`).
+2. `POST /api/startAgent` starts an ephemeral Rime Prism session (`POST /v1/projects/{appid}/sessions/ephemeral`; `pipeline.mode: realtime` with a single `mllm` block, no STT/LLM/TTS stages) scoped to the requesting user. `vendors.NewRimePrism` sends `vendor: rime`, the Prism URL, the Rime key as `credential: {mode: byok, fields: {api_key}}` and `params.voice`; the SDK default `pipeline.turn_detection` is `{type: server_vad}`. The Ada prompt and greeting are set on the agent (`agentkit.WithInstructions`, `agentkit.WithGreeting`). Rime Prism is an Early Access provider, so the SDK adds the `agora-feature: avatar-actions` header to the start request. The response's `agent_id` is the v3 session ID.
 3. The agent joins RTC, publishes audio, and emits transcript, state, metric (`ttfb`, module `mllm`) and error events over RTM.
-4. `POST /api/stopAgent` stops the in-memory session or falls back to stateless stop by agent ID through `PreviewRequestOptions(agentkit.PreviewFeatureRimePrism)` (`AgoraClient.StopAgent` is production-only).
+4. `POST /api/stopAgent` stops the in-memory session or falls back to stop by session ID with `client.Sessions.Stop` (`POST /v1/projects/{appid}/sessions/{id}:stop`, no feature header). `404 TaskNotFound` and `409 TaskNotRunning`/`TaskConflict` count as already stopped.
 
 ## API Contract
 
@@ -57,7 +57,7 @@ The frontend always calls `/api/*`. `client/next.config.ts` rewrites those paths
 
 ## Authentication
 
-The Go backend uses app credentials mode with the official Agora Agent Server SDK for Go. Combined RTC + RTM tokens are generated from `AGORA_APP_ID` and `AGORA_APP_CERTIFICATE`, and REST auth is handled by the SDK. The Rime credential (`RIME_API_KEY`, plus optional `RIME_VOICE`) is read by the Go backend only and sent in the `mllm` block. The SDK (`agora-agents-go/v2` v2.21.0 or later) routes every `vendor: rime` MLLM to Agora's preview endpoint automatically.
+The Go backend uses app credentials mode with the official Agora Agent Server SDK for Go. `/get_config` issues an RTC + RTM client token with `agentkit.GenerateClientToken` from `AGORA_APP_ID` and `AGORA_APP_CERTIFICATE`; that token cannot call the REST API. REST auth is handled by the SDK. The Rime credential (`RIME_API_KEY`, plus optional `RIME_VOICE`) is read by the Go backend only and sent in the `mllm` block. The SDK (`agora-agents-go/v3` v3.0.0) adds the Early Access `agora-feature: avatar-actions` header to the start request automatically.
 
 ## References
 

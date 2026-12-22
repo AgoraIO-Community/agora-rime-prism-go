@@ -29,3 +29,7 @@ Verification record, 2026-12-17. Docs were reviewed against the code on the same
 | Talk to Ada with a microphone in the browser (`make dev`), 2026-12-17 | pass |
 
 The microphone test ran with the current prompt, which follows Rime's Prism prompting guide.
+
+## Update, 2026-12-22: Agents SDK v3
+
+The recipe moved to `github.com/AgoraIO/agora-agents-go/v3` v3.0.0. The entries above record the SDK v2 version, which the `v2` branch keeps. In v3 each start is an ephemeral session (`POST /v1/projects/{appid}/sessions/ephemeral`) with the `agora-feature: avatar-actions` header, the request no longer carries `parameters.mllm_direct_audio`, and `server/agent_test.go` asserts the v3 requests against a local Platform API stub.

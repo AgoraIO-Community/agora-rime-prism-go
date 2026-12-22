@@ -50,7 +50,7 @@ If RTC's `client.uid` is `0` (never reported), the handler skips. Swapping the t
 
 ## One Token String, Concrete UID
 
-The quickstart deliberately uses `GenerateConvoAIToken` for both RTC and RTM to keep setup simple. That only works after the backend has resolved a concrete user UID. Do not pass `0` through to RTM login or RTM renewal.
+The quickstart deliberately uses one `GenerateClientToken` token for both RTC and RTM to keep setup simple. It cannot call the REST API. That only works after the backend has resolved a concrete user UID. Do not pass `0` through to RTM login or RTM renewal.
 
 ## CORS Is Wide Open
 
@@ -70,23 +70,23 @@ The quickstart deliberately uses `GenerateConvoAIToken` for both RTC and RTM to 
 
 ## Server-Side Agent Flags
 
-RTM delivery, tool enablement, error messages, and data channel settings belong in `server/agent.go`. The browser only consumes the resulting events; it should not invent server-side agent parameters.
+Agent and session settings (prompt, greeting, MLLM, lifecycle, transport) belong in `server/agent.go`. The browser only consumes the resulting events; it should not invent server-side agent parameters.
 
 ## Toolkit 2.10.0 Migration
 
 Pass `rtmEngine` directly to `AgoraVoiceAI.init`; the nested `rtmConfig` is no longer supported. UIKit 1.1.0 declares an optional Toolkit ^1.2.0 peer, while this workspace resolves Toolkit 2.10.0. Validate transcript, agent state, metrics, and teardown in a real call before shipping.
 
-## Rime Prism Is a Preview Model
+## Rime Prism Is an Early Access Provider
 
-The SDK sends every `vendor: rime` MLLM to Agora's preview endpoint. The by-ID stop fallback must carry `PreviewRequestOptions(agentkit.PreviewFeatureRimePrism)`; `AgoraClient.StopAgent` targets production and cannot see preview agents. Preview routing needs `agora-agents-go/v2` v2.21.0 or later.
+Each start is an ephemeral session, and the SDK adds the `agora-feature: avatar-actions` header to the start request. EAP providers run as ephemeral sessions only; the SDK rejects saving them as reusable agents. A `400` or `403` on start points at the project not being entitled to the EAP feature. The by-ID stop fallback (`client.Sessions.Stop`) needs no feature header.
 
 ## One Concurrent Session per Rime API Key
 
 A second start with the same key fails: Agora answers the start with HTTP 429 (the backend returns `500` with `start agent: ...`) or the agent fails to join. Stop the other session, or wait about 30 s for it to time out (`IdleTimeout` is 30), and retry.
 
-## Direct Audio Is Fixed at Start
+## No Direct Audio in v3
 
-`agentkit.WithMllmDirectAudio(true)` needs `turn_detection.mode` `server_vad`, mono audio, SAL off and no SIP. An update call cannot change it. If you add SAL or a SIP leg, remove the option rather than toggling it mid-session.
+The SDK v2 version sent `parameters.mllm_direct_audio`, which streams caller audio straight to Prism. The v3 API has no field for it yet, so this version uses the standard audio path. Do not try to add the v2 field to the v3 request; use the `v2` branch if you need direct audio.
 
 ## Server VAD Ends Turns at Short Pauses
 

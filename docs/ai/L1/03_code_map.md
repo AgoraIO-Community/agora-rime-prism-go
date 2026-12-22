@@ -56,11 +56,11 @@ client/                   # Next.js 16 web app
   docs/                   # Workflow + review + project state templates
 
 server/                   # Go (Gin) backend
-  go.mod                  # module agora-rime-prism-go/server, go 1.23.0, agora-agents-go/v2 v2.21.0
+  go.mod                  # module agora-rime-prism-go/server, go 1.23.0, agora-agents-go/v3 v3.0.0
   go.sum
   main.go                 # newRouter(), CORS, env loading, route registration
-  agent.go                # agentService, Ada prompt, Rime env, generateConfig, start, stop, previewStopper
-  agent_test.go           # start body (rime mllm, direct audio), preview routing, dry run, preview stop
+  agent.go                # agentService, Ada prompt, Rime env, generateConfig, agent, start, stop, v3SessionStopper
+  agent_test.go           # v3 requests vs a local Platform API stub: ephemeral start body, feature header, dry run, :stop calls
   main_test.go            # Go unit tests covering routes + agentService
   cmd/fake-server/
     main.go               # Fake /get_config/startAgent/stopAgent for smoke tests
@@ -88,7 +88,7 @@ server/                   # Go (Gin) backend
 | `server/agent.go`                                   | `agentService` (real SDK calls), config + lifecycle.                     |
 | `server/cmd/fake-server/main.go`                    | In-process stand-in for the real backend during verification.            |
 | `server/main_test.go`                               | `go test ./...` coverage for routes + helpers.                           |
-| `server/agent_test.go`                              | Start body, preview routing and stop tests; `TestDryRunStartBody` prints the start request. |
+| `server/agent_test.go`                              | Real SDK against a local Platform API stub (`AGORA_AGENTS_V3_BASE_URL`): ephemeral start body, `agora-feature` header and `:stop` tests; `TestDryRunStartBody` prints the start request. |
 
 ## Module Boundaries
 

@@ -2,13 +2,15 @@
 
 A voice agent on Rime Prism, a speech-to-speech model from Rime, built with the [Agora Go Agent SDK](https://github.com/AgoraIO/agora-agents-go). A Next.js voice client talks to a Go Gin backend that issues Agora tokens and starts the agent with `vendors.NewRimePrism`. Prism hears the caller's audio and speaks its reply directly, so the agent has a single `mllm` stage and no separate speech recognition, LLM or text-to-speech. The agent is Ada, an agentic developer advocate from Agora. The client shows live transcripts, agent state and the agent's `TTFB` metric over RTM.
 
-Rime Prism is a preview model. The SDK routes every session whose `mllm.vendor` is `rime` to Agora's preview endpoint for you, so no extra code or headers are needed.
+Rime Prism is an Early Access (EAP) provider. Each start is an ephemeral session, and the SDK adds the `agora-feature: avatar-actions` header to the start request for you, so no extra code or headers are needed.
+
+This version uses Agora Agents SDK v3. The [`v2`](https://github.com/AgoraIO-Community/agora-rime-prism-go/tree/v2) branch keeps the SDK v2 version of this recipe; see [Direct audio](#direct-audio).
 
 ## Pipeline
 
 | Stage | Vendor | Configured with | Key needed |
 | ----- | ------ | --------------- | ---------- |
-| Speech-to-speech (`mllm`) | Rime Prism, voice `aurora` | `vendors.NewRimePrism`, plus `agentkit.WithMllmDirectAudio(true)` | `RIME_API_KEY` |
+| Speech-to-speech (`mllm`) | Rime Prism, voice `aurora` | `vendors.NewRimePrism`, plus `agentkit.WithInstructions` and `agentkit.WithGreeting` on the agent | `RIME_API_KEY` |
 
 ## Prerequisites
 
@@ -16,7 +18,7 @@ Rime Prism is a preview model. The SDK routes every session whose `mllm.vendor` 
 - The [Agora CLI](https://www.npmjs.com/package/agoraio-cli), for the recommended path.
 - An Agora project with an App ID, an App Certificate and Conversational AI enabled ([Agora Console](https://console.agora.io/)).
 - A Rime API key.
-- `github.com/AgoraIO/agora-agents-go/v2` v2.21.0 or later. Earlier versions have no `RimePrism` and do not route Rime Prism to the preview endpoint. See [SDK version](#sdk-version).
+- `github.com/AgoraIO/agora-agents-go/v3` v3.0.0. See [SDK version](#sdk-version).
 
 ## Run with the Agora CLI
 
@@ -71,39 +73,44 @@ The client needs `AGENT_BACKEND_URL` so Next rewrites `/api/*` to the Go backend
 
 ## How it works
 
-1. The browser calls `/api/get_config`. Next rewrites it to Go, which returns the app ID, channel, user UID, agent UID and a combined RTC + RTM token.
-2. The browser calls `/api/startAgent` while it logs in to RTM and subscribes to the channel. The backend builds the agent with `vendors.NewRimePrism` and `agentkit.WithMllmDirectAudio(true)` and starts a session. There is no separate STT, LLM or TTS stage.
+1. The browser calls `/api/get_config`. Next rewrites it to Go, which returns the app ID, channel, user UID, agent UID and a client token from `agentkit.GenerateClientToken`. The token covers RTC and RTM only and cannot call the Conversational AI REST API. A channel over 64 bytes or a UID over 2147483647 returns `400`.
+2. The browser calls `/api/startAgent` while it logs in to RTM and subscribes to the channel. The backend builds the agent with `vendors.NewRimePrism`, puts the prompt and greeting on the agent with `agentkit.WithInstructions` and `agentkit.WithGreeting`, and starts an ephemeral session (`POST /v1/projects/{appid}/sessions/ephemeral`). There is no separate STT, LLM or TTS stage. The response's `agent_id` is the v3 session ID.
 3. The conversation view joins RTC and publishes the microphone.
 4. Transcripts, agent state, metrics and errors reach the browser over RTM.
-5. `/api/stopAgent` ends the session. If the in-memory session is gone, for example after a restart, the backend stops the agent by ID with `PreviewRequestOptions(agentkit.PreviewFeatureRimePrism)`, because `AgoraClient.StopAgent` always targets production.
+5. `/api/stopAgent` ends the session through the in-memory session handle. If the handle is gone, for example after a restart, the backend stops the session by ID with `client.Sessions.Stop` (`POST /v1/projects/{appid}/sessions/{id}:stop`); no feature header is needed after start. `404 TaskNotFound` and `409 TaskNotRunning` or `TaskConflict` count as already stopped.
 
-The `properties.mllm` block of the start request looks like this:
+The `agent` block of the start request looks like this:
 
 ```json
 {
-  "vendor": "rime",
-  "url": "wss://prism.api.rime.ai/v1/realtime",
-  "api_key": "<RIME_API_KEY>",
-  "params": { "voice": "aurora" },
-  "turn_detection": { "mode": "server_vad" },
-  "messages": [{ "role": "system", "content": "<Ada prompt>" }],
-  "greeting_message": "Hi there! I'm Ada from Agora. What would you like to know about building voice agents?"
+  "instructions": "<Ada prompt>",
+  "greeting": { "mode": "text", "text": "Hi there! I'm Ada from Agora. What would you like to know about building voice agents?" },
+  "pipeline": {
+    "mode": "realtime",
+    "mllm": {
+      "vendor": "rime",
+      "url": "wss://prism.api.rime.ai/v1/realtime",
+      "credential": { "mode": "byok", "fields": { "api_key": "<RIME_API_KEY>" } },
+      "params": { "voice": "aurora" }
+    },
+    "turn_detection": { "type": "server_vad" }
+  }
 }
 ```
 
-`url` and `turn_detection` are SDK defaults. The system prompt is set with `Instructions` on `vendors.RimePrismOptions` and sent as the first `mllm.messages` entry.
+`url` and `turn_detection` are SDK defaults. The same request sets `lifecycle` (`idle_timeout_ms` 30000, `max_duration_ms` 3600000) and `transport` (`type: rtc`, the channel, the agent UID as `uid`, the user UID in `subscribe_uids`, `audio_scenario: chorus` and a token).
 
 During the call the pipeline badge shows **Rime Prism** with the agent's `TTFB` metric (module `mllm`). The agent measures it internally, so it is not end-to-end latency and can read only a few milliseconds; the tooltip says so. The label and tooltip live in [`client/src/lib/metric-labels.ts`](./client/src/lib/metric-labels.ts).
 
 See [ARCHITECTURE.md](./ARCHITECTURE.md) for the request flow and [docs/ai/RECIPE.md](./docs/ai/RECIPE.md) for a guide to adding a Rime Prism agent to your own Go app.
 
-## How direct audio works
+## Direct audio
 
-The backend sets `parameters.mllm_direct_audio: true` with `agentkit.WithMllmDirectAudio(true)`. The caller's audio then goes straight to Prism instead of through Agora's audio pipeline. In our tests this cut about 250 to 300 ms from the time between the end of the caller's speech and the agent's first audio.
+The SDK v2 version of this recipe sent `parameters.mllm_direct_audio: true`, which streams the caller's audio straight to Prism instead of through Agora's audio pipeline. The v3 API has no field for it yet, so this version uses the standard audio path. If you need direct audio, use the [`v2`](https://github.com/AgoraIO-Community/agora-rime-prism-go/tree/v2) branch.
 
-Direct audio needs `turn_detection.mode` `server_vad`, mono audio, selective attention locking (SAL) off and no SIP or telephony. This session meets all four. The setting is fixed when the agent starts; an update call cannot change it. The SDK never turns it on by itself, so drop the option if you add SAL or a SIP leg.
+## Early Access routing
 
-The SDK detects `mllm.vendor` `rime` in the start request and sends the session to Agora's preview endpoint with the `agora-feature` header (`agentkit.PreviewFeatureRimePrism`). Rime TTS (`tts.vendor: rime`) in a cascaded pipeline is unrelated and stays on production.
+The SDK detects Rime Prism in the start request, runs it as an ephemeral session and adds the `agora-feature: avatar-actions` header. Early Access providers run as ephemeral sessions only; the SDK rejects saving them as reusable agents. Rime TTS (`tts.vendor: rime`) in a cascaded pipeline is unrelated.
 
 ## Turn-taking and what to say
 
@@ -121,7 +128,7 @@ The prompt follows Rime's [Prism prompting guide](https://docs.rime.ai/docs/pris
 
 - **Speech rules come first.** Everything Ada says is heard, not read, so the prompt opens with how to speak: plain conversational sentences, no markdown, lists or symbols, and short replies.
 - **Describe behaviour instead of quoting phrases.** Prism tends to repeat phrases that appear in quotes in its instructions, so the prompt says what Ada should do rather than giving her lines to say.
-- **Keep the conversation moving.** Ada does not re-introduce herself or repeat earlier answers, and answers briefly when the caller only reacts. Whenever the caller asks who she is, how she works or how the demo is built, she explains the setup (Rime's Prism speech-to-speech model with direct audio, the Agora Agents SDK server, the Agora channel and RTM transcripts), without volunteering it otherwise. She has no tools or live data, and the prompt says so.
+- **Keep the conversation moving.** Ada does not re-introduce herself or repeat earlier answers, and answers briefly when the caller only reacts. Whenever the caller asks who she is, how she works or how the demo is built, she explains the setup (Rime's Prism speech-to-speech model, the Agora Agents SDK server, the Agora channel and RTM transcripts), without volunteering it otherwise. She has no tools or live data, and the prompt says so.
 
 The prompt is where you change the persona: edit `adaPrompt` and `defaultGreeting` in [`server/agent.go`](./server/agent.go). Keep the speech rules at the top, and describe any new behaviour rather than quoting lines for Ada to say.
 
@@ -141,11 +148,11 @@ make verify-local-go   # Next rewrite to a fake Go server
 cd server && go test -run TestDryRunStartBody -v .   # print the resolved start request
 ```
 
-`TestDryRunStartBody` prints the preview URL, the `agora-feature` header and the full start body without calling Agora. The API key in the output is a test value.
+`TestDryRunStartBody` prints the ephemeral session path, the `agora-feature` header and the full start body without calling Agora: the SDK sends to a local stub. The API key in the output is a test value.
 
 ## SDK version
 
-`server/go.mod` requires `github.com/AgoraIO/agora-agents-go/v2` v2.21.0, the first release with `RimePrism`. `make setup` downloads it with the other Go modules. To add it to your own app, run `go get github.com/AgoraIO/agora-agents-go/v2@v2.21.0`.
+`server/go.mod` requires `github.com/AgoraIO/agora-agents-go/v3` v3.0.0. `make setup` downloads it with the other Go modules. To add it to your own app, run `go get github.com/AgoraIO/agora-agents-go/v3@v3.0.0`. The client uses the global host, `https://agents.api.agora.io`, by default. For the SDK v2 version, see the `v2` branch.
 
 ## Deploy
 
@@ -156,7 +163,8 @@ Deploy `client/` and `server/` separately. Set `AGENT_BACKEND_URL` in the Next.j
 - **`make doctor-local` fails:** confirm Go 1.23+ and non-empty values for the three required variables in `server/.env`.
 - **`500` with `RIME_API_KEY is required`:** add your Rime API key to `server/.env` and restart the backend.
 - **A second session fails to start:** a Rime API key allows one concurrent session, so a second start fails (Agora answers the start with HTTP 429, which the backend returns as a `500` starting with `start agent:`) or the agent fails to join. Stop the other session, or wait about 30 s for it to time out, and retry.
-- **Agent does not join:** confirm Conversational AI is enabled on the project and the Rime API key is valid. Rime Prism runs only on the preview endpoint, and preview routing needs SDK v2.21.0 or later.
+- **Agent does not join:** confirm Conversational AI is enabled on the project and the Rime API key is valid.
+- **`400` or `403` on start:** the project may not be entitled to the Early Access feature (`avatar-actions`) that Rime Prism needs.
 - **Agent answers before you finish:** Prism's server VAD ends your turn at short pauses. Pause less mid-sentence, or keep the pauses short.
 - **Agent won't check the weather or the news:** expected. Prism has no tools or live data.
 - **Frontend cannot reach the backend:** confirm the Go service is running and `AGENT_BACKEND_URL` points to it.

@@ -16,7 +16,7 @@
          │      │ RTM data                                                    │ HTTPS
          │ RTC  │                                                             ▼
          ▼      ▼                                                  Agora Conversational AI
-   Agora media + RTM cloud                                 (Rime Prism MLLM, preview)
+   Agora media + RTM cloud                         (Rime Prism MLLM, ephemeral EAP session)
 ```
 
 ## Voice Session Lifecycle
@@ -63,20 +63,20 @@ If `AGENT_BACKEND_URL` is unset/empty, **no rewrites register** — the client c
 
 `server/agent.go`:
 
-- `agentService` holds the `agentkit.AgoraClient` built with `option.AreaUS` plus app ID / app certificate credentials.
-- `generateConfig(channel, uid)` treats missing, zero, and negative UIDs as "generate a usable UID", then calls `agentkit.GenerateConvoAIToken` with `ExpiresInHours(1)`.
-- `start(...)` constructs `agentkit.NewAgent(...)` with server-side RTM/error/metrics parameters and `agentkit.WithMllmDirectAudio(true)`, then `.WithMllm(vendors.NewRimePrism(...))`, `agent.CreateSession(...)` + `session.Start(ctx)`.
-- `stop(agentId)` ends the session via the SDK; the fallback `previewStopper` calls `Agents.Stop` with `PreviewRequestOptions(agentkit.PreviewFeatureRimePrism)` and treats `404` as already stopped.
+- `agentService` holds the `agentkit.AgoraClient` built from app ID / app certificate credentials. No `Area` is set: the client uses the global host `https://agents.api.agora.io`.
+- `generateConfig(channel, uid)` treats missing, zero, and negative UIDs as "generate a usable UID", rejects a channel over 64 bytes or a UID over 2147483647, then calls `agentkit.GenerateClientToken` (RTC + RTM only) with `ExpiresInHours(1)`.
+- `agent()` constructs `agentkit.NewAgent(...)` with `agentkit.WithInstructions(adaPrompt)` and `agentkit.WithGreeting(s.greeting)`, then `.WithMllm(vendors.NewRimePrism(...))`. `start(...)` validates the request (including the 64-byte channel and 2147483647 UID limits), then calls `s.agent().CreateSession(...)` + `session.Start(ctx)`, which creates an ephemeral session (`POST /v1/projects/{appid}/sessions/ephemeral`) and returns the session ID.
+- `stop(agentId)` ends the session via the in-memory handle; the fallback `v3SessionStopper` calls `client.Sessions.Stop` (`POST /v1/projects/{appid}/sessions/{id}:stop`, no feature header). `sessionAlreadyStopped` treats `404 TaskNotFound` and `409 TaskNotRunning`/`TaskConflict` as already stopped.
 
 ## Agent Defaults (server/agent.go)
 
 | Stage | Vendor           | Config highlights |
 | ----- | ---------------- | ----------------- |
-| MLLM  | `RimePrism` (sends `vendor: rime`) | SDK defaults: `url: wss://prism.api.rime.ai/v1/realtime`, `turn_detection: {mode: server_vad}`; set by the demo: `APIKey: $RIME_API_KEY`, `Voice: $RIME_VOICE` (default `aurora`, sent as `params.voice`), `Instructions` (Ada prompt, sent as the first `messages` entry with role `system`), `GreetingMessage` |
+| MLLM  | `RimePrism` (sends `vendor: rime`) | SDK defaults: `url: wss://prism.api.rime.ai/v1/realtime`, `pipeline.turn_detection: {type: server_vad}`; set by the demo: `APIKey: $RIME_API_KEY` (sent as `credential: {mode: byok, fields: {api_key}}`), `Voice: $RIME_VOICE` (default `aurora`, sent as `params.voice`) |
 
-No STT, LLM, or TTS config is set; the MLLM handles speech-to-speech. The SDK routes every `vendor: rime` MLLM to Agora's preview endpoint with the `agora-feature` header (`agentkit.PreviewFeatureRimePrism`). Rime TTS (`tts.vendor: rime`) is unrelated and stays on production.
+No STT, LLM, or TTS config is set; `pipeline.mode` is `realtime` and the MLLM handles speech-to-speech. The Ada prompt and greeting are agent options (`agentkit.WithInstructions`, `agentkit.WithGreeting`), sent as `agent.instructions` and `agent.greeting`. Rime Prism is an Early Access provider: the SDK adds the `agora-feature: avatar-actions` header to the start request. Rime TTS (`tts.vendor: rime`) is unrelated.
 
-Agent parameters: `DataChannel: "rtm"`, `EnableErrorMessage: true`, `EnableMetrics: true`, plus `mllm_direct_audio: true` from `agentkit.WithMllmDirectAudio(true)` (caller audio goes straight to Prism; needs `server_vad`, mono, SAL off, no SIP; fixed at start). Advanced features: `EnableRtm: true`. Session options: `IdleTimeout: 30`, `ExpiresIn: ExpiresInHours(1)`, `EnableStringUID: false`.
+Session options: `IdleTimeout: 30` (`lifecycle.idle_timeout_ms` 30000), `MaxDuration: 3600` seconds (`lifecycle.max_duration_ms` 3600000), `AudioScenario: "chorus"` (`transport.audio_scenario`). Transport: `{type: rtc, channel, uid (agent UID), subscribe_uids: [user UID], token}`. There is no direct audio: v2's `parameters.mllm_direct_audio` has no v3 field yet, so this version uses the standard audio path (the `v2` branch keeps it).
 
 ## Why This Shape
 

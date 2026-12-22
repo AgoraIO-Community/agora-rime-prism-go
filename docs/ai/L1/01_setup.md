@@ -8,8 +8,8 @@
 - **Node**: any version the pinned **`pnpm@10.23.0`** supports (root `package.json` `packageManager`).
 - **pnpm** 10.23.0 (enforced by the workspaces config; the root `package.json` is a pnpm workspace).
 - Agora project with App ID + App Certificate and Conversational AI enabled.
-- A Rime API key. Rime Prism is a preview model; the SDK routes it to Agora's preview endpoint automatically. One key allows one concurrent session.
-- `github.com/AgoraIO/agora-agents-go/v2` v2.21.0+ (first release with `RimePrism`). `server/go.mod` requires it, and `make setup` downloads it.
+- A Rime API key. Rime Prism is an Early Access provider; the SDK adds the `agora-feature: avatar-actions` header to the start request automatically, and the project must be entitled to that feature. One key allows one concurrent session.
+- `github.com/AgoraIO/agora-agents-go/v3` v3.0.0. `server/go.mod` requires it, and `make setup` downloads it. The `v2` branch keeps the SDK v2 version.
 
 ## Install
 
@@ -99,7 +99,7 @@ The root `package.json` exposes the same workflows under `pnpm run setup`, `pnpm
 ## Common Setup Failures
 
 - `make doctor-local` reports **"go 1.23 or newer is required"** → install Go 1.23+.
-- `go mod download` or `go build` cannot find `github.com/AgoraIO/agora-agents-go/v2` v2.21.0 → check network access to the Go module proxy (`go env GOPROXY`), or retry with `GOPROXY=direct`.
+- `go mod download` or `go build` cannot find `github.com/AgoraIO/agora-agents-go/v3` v3.0.0 → check network access to the Go module proxy (`go env GOPROXY`), or retry with `GOPROXY=direct`.
 - Doctor fails on missing or placeholder credentials in `server/.env` → run `agora quickstart env write .` for Agora values and add `RIME_API_KEY` by hand.
 - `make verify-web-api` fails on a new route → extend `client/scripts/verify-api-contracts.ts` to cover it.
 - `make dev` exits with port-in-use → either Gin or Next is already running; check ports 8000 and 3000.
